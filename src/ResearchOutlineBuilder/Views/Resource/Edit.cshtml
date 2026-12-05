@@ -1,0 +1,81 @@
+@model Resource
+@{
+    bool isCreate = ViewBag.Action == "Create";
+    ViewData["Title"] = isCreate ? $"Create {Model.TypeName}" : $"Edit {Model.TypeName}";
+    string? returnUrl = ViewBag.ReturnUrl as string;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Resource Library</a></li>
+        @if (isCreate)
+        {
+            <li class="breadcrumb-item"><a asp-action="Create" asp-route-returnUrl="@returnUrl">Create Resource</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">@ViewData["Title"]</h1>
+<p class="text-muted mb-3">
+    @if (isCreate)
+    {
+        @:Step 2 of 2: enter the details. The type can't be changed after the resource is created.
+    }
+    else
+    {
+        @:Type: @Model.TypeName (can't be changed). Changes show up everywhere this resource is used.
+    }
+</p>
+
+<form asp-action="@ViewBag.Action" asp-route-id="@(isCreate ? null : Model.ResourceId)" method="post" class="col-lg-8">
+    @if (isCreate)
+    {
+        <input type="hidden" name="type" value="@Model.ResourceType" />
+    }
+    @if (returnUrl != null)
+    {
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+    }
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="2000"></textarea>
+        <div class="form-text">A short description of the resource (up to 2,000 characters).</div>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+
+    @switch (Model)
+    {
+        case JournalArticle journalArticle:
+            <partial name="_JournalArticleFields" model="journalArticle" />
+            break;
+        case NewsArticle newsArticle:
+            <partial name="_NewsArticleFields" model="newsArticle" />
+            break;
+        case Media media:
+            <partial name="_MediaFields" model="media" />
+            break;
+    }
+
+    <button type="submit" class="btn btn-primary">@(isCreate ? "Create Resource" : "Save")</button>
+    @if (Url.IsLocalUrl(returnUrl))
+    {
+        <a href="@returnUrl" class="btn btn-outline-secondary">Cancel</a>
+    }
+    else
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    }
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

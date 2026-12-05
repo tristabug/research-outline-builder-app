@@ -1,0 +1,52 @@
+@model Resource
+@{
+    ViewData["Title"] = "Archive Resource";
+    // group by outline id (each link loads its own copy of the outline)
+    var usage = Model.SectionResources
+        .GroupBy(sr => sr.Section.OutlineId)
+        .Select(g => new
+        {
+            OutlineId = g.Key,
+            OutlineTitle = g.First().Section.Outline.Title,
+            SectionNames = g.OrderBy(sr => sr.Section.Position).Select(sr => sr.Section.Name)
+        })
+        .OrderBy(o => o.OutlineTitle)
+        .ToList();
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Resource Library</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Archive</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">Archive "@Model.Title"?</h1>
+
+<p>
+    Archiving keeps this @Model.TypeName.ToLower() in every section that already uses it, with an "Archived" label.
+    It can't be added to any new sections until you restore it. You can restore it at any time from the Archived tab.
+</p>
+
+@if (usage.Any())
+{
+    <p class="mb-1">It's currently used in:</p>
+    <ul>
+        @foreach (var outline in usage)
+        {
+            <li>
+                <a asp-controller="Outline" asp-action="Details" asp-route-id="@outline.OutlineId">@outline.OutlineTitle</a>:
+                @string.Join(", ", outline.SectionNames)
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <p class="text-muted">It isn't used in any sections yet.</p>
+}
+
+<form asp-action="Archive" asp-route-id="@Model.ResourceId" method="post">
+    <button type="submit" class="btn btn-primary">Archive Resource</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+</form>

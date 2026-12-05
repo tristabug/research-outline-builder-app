@@ -1,0 +1,30 @@
+@model Media
+
+<div class="row">
+    <div class="col-sm-4 mb-3">
+        <label asp-for="MediaKind" class="form-label"></label>
+        <select asp-for="MediaKind" asp-items="Html.GetEnumSelectList<MediaKind>()" class="form-select"></select>
+    </div>
+    <div class="col-sm-8 mb-3">
+        <label asp-for="Creator" class="form-label"></label>
+        <input asp-for="Creator" class="form-control" />
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-sm-8 mb-3">
+        <label asp-for="SourcePublisher" class="form-label"></label>
+        <input asp-for="SourcePublisher" class="form-control" />
+    </div>
+    <div class="col-sm-4 mb-3">
+        <label asp-for="Year" class="form-label"></label>
+        <input asp-for="Year" class="form-control" />
+        <span asp-validation-for="Year" class="text-danger small"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Url" class="form-label"></label>
+    <input asp-for="Url" class="form-control" placeholder="https://" />
+    <span asp-validation-for="Url" class="text-danger small"></span>
+</div>

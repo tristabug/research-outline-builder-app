@@ -1,0 +1,46 @@
+@model JournalArticle
+
+<div class="mb-3">
+    <label asp-for="Authors" class="form-label"></label>
+    <input asp-for="Authors" class="form-control" placeholder="e.g. Smith, J.; Lee, K." />
+    <span asp-validation-for="Authors" class="text-danger small"></span>
+</div>
+
+<div class="row">
+    <div class="col-sm-3 mb-3">
+        <label asp-for="Year" class="form-label"></label>
+        <input asp-for="Year" class="form-control" />
+        <span asp-validation-for="Year" class="text-danger small"></span>
+    </div>
+    <div class="col-sm-9 mb-3">
+        <label asp-for="JournalName" class="form-label"></label>
+        <input asp-for="JournalName" class="form-control" />
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-sm-4 mb-3">
+        <label asp-for="Volume" class="form-label"></label>
+        <input asp-for="Volume" class="form-control" />
+    </div>
+    <div class="col-sm-4 mb-3">
+        <label asp-for="Issue" class="form-label"></label>
+        <input asp-for="Issue" class="form-control" />
+    </div>
+    <div class="col-sm-4 mb-3">
+        <label asp-for="Pages" class="form-label"></label>
+        <input asp-for="Pages" class="form-control" placeholder="e.g. 45-67" />
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Doi" class="form-label"></label>
+    <input asp-for="Doi" class="form-control" placeholder="10.xxxx/xxxxx" />
+    <span asp-validation-for="Doi" class="text-danger small"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Url" class="form-label"></label>
+    <input asp-for="Url" class="form-control" placeholder="https://" />
+    <span asp-validation-for="Url" class="text-danger small"></span>
+</div>

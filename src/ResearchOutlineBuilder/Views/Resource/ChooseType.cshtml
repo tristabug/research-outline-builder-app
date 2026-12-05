@@ -1,0 +1,51 @@
+@{
+    ViewData["Title"] = "Create Resource";
+    var types = new[]
+    {
+        (ResourceType.JournalArticle, "Journal Article", "A peer-reviewed article: authors, year, journal, DOI."),
+        (ResourceType.NewsArticle, "News Article", "A news story or feature: publication and date published."),
+        (ResourceType.Media, "Media", "An image, video, dataset, or other media source."),
+        (ResourceType.Placeholder, "Placeholder", "Something you haven't sourced yet, like \"need a bar chart comparing X and Y\".")
+    };
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Resource Library</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Create Resource</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">Create Resource</h1>
+<p class="text-muted mb-3">Step 1 of 2: choose the type of resource.</p>
+
+<form asp-action="Create" method="get" class="col-lg-8">
+    @if (ViewBag.ReturnUrl != null)
+    {
+        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+    }
+
+    <div class="list-group mb-3">
+        @foreach (var (value, label, hint) in types)
+        {
+            <label class="list-group-item d-flex gap-3">
+                <input class="form-check-input flex-shrink-0" type="radio" name="type" value="@value" required
+                       checked="@(value == ResourceType.JournalArticle)" />
+                <span>
+                    <span class="fw-semibold">@label</span>
+                    <span class="d-block small text-muted">@hint</span>
+                </span>
+            </label>
+        }
+    </div>
+
+    <button type="submit" class="btn btn-primary">Next</button>
+    @if (Url.IsLocalUrl(ViewBag.ReturnUrl as string))
+    {
+        <a href="@ViewBag.ReturnUrl" class="btn btn-outline-secondary">Cancel</a>
+    }
+    else
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    }
+</form>
