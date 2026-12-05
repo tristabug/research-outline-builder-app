@@ -1,0 +1,109 @@
+@model AddResourceViewModel
+@{
+    ViewData["Title"] = "Add Resource to Section";
+    var sec = Model.Section;
+    string addUrl = Url.Action("Add", "SectionResource", new { sectionId = sec.SectionId })!;
+    bool filtered = Model.Type != null || Model.Search != null;
+    var typeOptions = new[]
+    {
+        (ResourceType.JournalArticle, "Journal Article"),
+        (ResourceType.NewsArticle, "News Article"),
+        (ResourceType.Media, "Media"),
+        (ResourceType.Placeholder, "Placeholder")
+    };
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Outline" asp-action="Index">My Outlines</a></li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Outline" asp-action="Details" asp-route-id="@sec.OutlineId">@sec.Outline.Title</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Add Resource</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">Add Resource to Section</h1>
+<p class="text-muted mb-3">Section: @sec.Position. @sec.Name · Outline: @sec.Outline.Title</p>
+
+<form action="@addUrl" method="get" class="row g-2 align-items-end mb-3" role="search">
+    <div class="col-sm-3">
+        <label for="type" class="form-label small fw-semibold mb-1">Type</label>
+        <select id="type" name="type" class="form-select">
+            <option value="">All types</option>
+            @foreach (var (value, label) in typeOptions)
+            {
+                <option value="@value" selected="@(Model.Type == value)">@label</option>
+            }
+        </select>
+    </div>
+    <div class="col">
+        <label for="search" class="form-label small fw-semibold mb-1">Search</label>
+        <input type="search" id="search" name="search" value="@Model.Search" class="form-control" placeholder="Search by title..." />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-primary">Search</button>
+        @if (filtered)
+        {
+            <a href="@addUrl" class="btn btn-link">Clear</a>
+        }
+    </div>
+</form>
+
+<form asp-action="Add" asp-route-sectionId="@sec.SectionId" method="post">
+    <input type="hidden" asp-for="Type" />
+    <input type="hidden" asp-for="Search" />
+
+    <fieldset class="section-card">
+        <legend class="h6 float-none w-auto mb-2">Choose a resource</legend>
+        <span asp-validation-for="ResourceId" class="text-danger small d-block mb-2"></span>
+
+        @if (!Model.Resources.Any())
+        {
+            <p class="text-muted small mb-0">
+                @if (filtered)
+                {
+                    @:No resources match these filters.
+                }
+                else
+                {
+                    @:Every active resource is already in this section. Create a new one below.
+                }
+            </p>
+        }
+
+        @foreach (var resource in Model.Resources)
+        {
+            string description = resource.Description.Length > 80
+                ? resource.Description[..80].TrimEnd() + "..."
+                : resource.Description;
+            string details = string.IsNullOrWhiteSpace(resource.Summary)
+                ? description
+                : $"{resource.Summary} · {description}";
+
+            <label class="resource-row resource-option d-flex align-items-center gap-3">
+                <input class="form-check-input flex-shrink-0 mt-0" type="radio" name="ResourceId"
+                       value="@resource.ResourceId" checked="@(Model.ResourceId == resource.ResourceId)" required />
+                <span class="badge rounded-pill badge-type">@resource.TypeName</span>
+                <span>
+                    <span class="d-block fw-semibold">@resource.Title</span>
+                    <span class="d-block small text-muted">@details</span>
+                </span>
+            </label>
+        }
+    </fieldset>
+
+    <a asp-controller="Resource" asp-action="Create" asp-route-returnUrl="@addUrl" class="btn btn-outline-secondary mb-3">
+        Can't find it? + Create New Resource
+    </a>
+
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label">Notes for this section</label> <span class="text-muted small">(optional)</span>
+        <textarea asp-for="Notes" class="form-control" rows="3"
+                  placeholder="How you plan to use this resource in this part of the paper"></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Add to Section</button>
+    <a asp-controller="Outline" asp-action="Details" asp-route-id="@sec.OutlineId"
+       asp-fragment="section-@sec.SectionId" class="btn btn-outline-secondary">Cancel</a>
+</form>

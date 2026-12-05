@@ -12,6 +12,70 @@ namespace ResearchOutlineBuilder.Controllers
 
         public SectionResourceController(ResearchOutlineContext ctx) => context = ctx;
 
+        // Add Resource to Section. resourceId pre-selects a resource, e.g. one
+        // just created with "Create New Resource".
+        [HttpGet]
+        public IActionResult Add(int sectionId, ResourceType? type, string? search, int? resourceId)
+        {
+            var model = BuildAddModel(sectionId, type, search);
+            if (model == null) return NotFound();
+
+            if (resourceId.HasValue && model.Resources.Any(r => r.ResourceId == resourceId))
+                model.ResourceId = resourceId;
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Add(int sectionId, AddResourceViewModel input)
+        {
+            var section = context.Sections
+                .Include(s => s.Outline)
+                .FirstOrDefault(s => s.SectionId == sectionId);
+            if (section == null) return NotFound();
+
+            // check the rules again on the server, since the list may be out of date
+            Resource? resource = null;
+            if (input.ResourceId == null)
+            {
+                ModelState.AddModelError(nameof(input.ResourceId), "Please choose a resource.");
+            }
+            else
+            {
+                resource = context.Resources.Find(input.ResourceId.Value);
+                if (resource == null)
+                    ModelState.AddModelError(nameof(input.ResourceId), "That resource no longer exists.");
+                else if (resource.IsArchived)
+                    ModelState.AddModelError(nameof(input.ResourceId),
+                        $"\"{resource.Title}\" is archived. Restore it in the Resource Library before adding it to a section.");
+                else if (context.SectionResources.Any(sr => sr.SectionId == sectionId && sr.ResourceId == resource.ResourceId))
+                    ModelState.AddModelError(nameof(input.ResourceId),
+                        $"\"{resource.Title}\" is already in {section.Name}.");
+            }
+
+            if (!ModelState.IsValid || resource == null)
+            {
+                var model = BuildAddModel(sectionId, input.Type, input.Search)!;
+                model.ResourceId = model.Resources.Any(r => r.ResourceId == input.ResourceId) ? input.ResourceId : null;
+                model.Notes = input.Notes;
+                return View(model);
+            }
+
+            context.SectionResources.Add(new SectionResource
+            {
+                SectionId = sectionId,
+                ResourceId = resource.ResourceId,
+                Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
+                DateAdded = DateTime.Now
+            });
+            section.Outline.DateModified = DateTime.Now;
+            context.SaveChanges();
+
+            TempData["message"] = $"Added \"{resource.Title}\" to {section.Name}.";
+            return RedirectToAction("Details", "Outline",
+                new { id = section.OutlineId }, $"section-{section.SectionId}");
+        }
+
         [HttpGet]
         public IActionResult EditNotes(int id)
         {
@@ -50,6 +114,34 @@ namespace ResearchOutlineBuilder.Controllers
             TempData["message"] = $"Removed \"{link.Resource.Title}\" from {link.Section.Name}. " +
                 "It's still in the Resource Library.";
             return RedirectToOutline(link);
+        }
+
+        // the section plus the resources that can be added to it: active (not archived),
+        // not already in this section, narrowed by the type filter and title search
+        private AddResourceViewModel? BuildAddModel(int sectionId, ResourceType? type, string? search)
+        {
+            var section = context.Sections
+                .Include(s => s.Outline)
+                .AsNoTracking()
+                .FirstOrDefault(s => s.SectionId == sectionId);
+            if (section == null) return null;
+
+            search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+            var query = context.Resources.AsNoTracking()
+                .Where(r => !r.IsArchived)
+                .Where(r => !r.SectionResources.Any(sr => sr.SectionId == sectionId));
+            if (type.HasValue)
+                query = query.Where(r => r.ResourceType == type.Value);
+            if (search != null)
+                query = query.Where(r => r.Title.Contains(search));
+
+            return new AddResourceViewModel
+            {
+                Section = section,
+                Type = type,
+                Search = search,
+                Resources = query.OrderBy(r => r.Title).ToList()
+            };
         }
 
         private SectionResource? GetLink(int id) =>
