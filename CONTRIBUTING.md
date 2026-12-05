@@ -1,0 +1,115 @@
+# Contributing
+
+How work on Research Outline Builder is planned, tracked, and shipped. For what the app does and how to run it, see the [README](README.md).
+
+## Where to look
+
+| What | Where |
+|---|---|
+| What's being worked on now | [Sprint Board](https://github.com/users/tristabug/projects/6/views/2) |
+| What's planned but not scheduled | [Backlog](https://github.com/users/tristabug/projects/6/views/3) |
+| How far along each version is | [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4) and the [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones) page |
+| What has shipped | [Releases](https://github.com/tristabug/research-outline-builder-app/releases) |
+
+## How the work is organized
+
+```
+Version (milestone), e.g. v1.1
+ └─ Sprints (2 weeks each), e.g. Sprint 1, Sprint 2
+     └─ Issues (one branch and one pull request each)
+```
+
+| Term | What it means in this repo | Where it lives on GitHub |
+|---|---|---|
+| **Version** | A usable release of the app that adds one meaningful feature, such as "v1.1: Change log & Resource Details". Versions are done in order. | A **milestone** while it's being built; a **tag and Release** once it ships |
+| **Epic** | A placeholder for a version that hasn't been planned yet. It holds the version's goal, rough scope, and size estimate. Each future version has one epic. | An issue with the `epic` label in that version's milestone |
+| **Sprint** | Two weeks of work toward the current version, with a goal. Sprints are numbered across the whole project (Sprint 3 follows Sprint 2, even in a new version). | The **Sprint** field on the project. Sprints have no fixed dates. |
+| **Issue** | One piece of work small enough for a single pull request, with tasks and a "Done when" check. | An issue in the version's milestone, with its Sprint set |
+| **Backlog** | Everything planned that isn't in a sprint yet: epics and new ideas. | Issues with no Sprint set (the Backlog view) |
+| **Status** | Where an issue is right now: Todo, In Progress, In Review, or Done. | The **Status** field; the columns on the Sprint Board |
+
+Only the next version is planned in detail. Later versions stay as epics until it's their turn, so their plans can change as the app changes.
+
+## Version to version: release planning
+
+When the current version ships (or is close to shipping), plan the next one:
+
+1. Open the next milestone's epic and turn its scope into issues, using the [issue format](#issue-format) below.
+2. Put each issue in the milestone, add it to the project, and note any "Depends on #N".
+3. Add new options to the project's **Sprint** field (for example Sprint 3, Sprint 4). Each option's description holds "2 weeks" and the sprint's goal.
+4. Give each issue a Sprint and set its Status to Todo. In the table view, drag the issues into the order they should be done.
+5. Close the epic with a comment linking the issues it was broken into.
+
+## Each sprint
+
+1. **Sprint planning.** Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues. If the sprint holds too much for two weeks, move the last issues to the next sprint.
+2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue).
+3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
+
+## The steps for one issue
+
+1. **Start.** Move the issue to **In Progress** and create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
+3. **Open a pull request.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
+4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `main`. "Closes #N" closes the issue, which moves it to **Done**.
+
+### Issue format
+
+```
+Part X of N of vX.Y · **Sprint N** · **SDLC phase:** implementation
+
+Depends on #N
+
+## Goal
+One or two sentences on what this issue delivers.
+
+## Tasks
+- [ ] Each piece of work, small enough to tick off
+
+## Notes            (optional)
+Risks, decisions, or things to watch for.
+
+## Done when
+- A check anyone can run to confirm the issue is finished
+```
+
+### Pull request format
+
+```
+## Summary
+What changed and why, linked to the README's Pages & Data plan where it applies.
+
+## How I tested
+- [x] `dotnet build`: 0 errors, 0 warnings
+- [x] `dotnet test`: all pass (once the test project exists)
+- [x] Each manual check, with what happened
+
+Closes #N
+```
+
+## Releasing a version
+
+When every issue in the milestone is closed:
+
+1. Update the README's **Status** and **Backlog** sections and any screenshots.
+2. Tag `main` and publish a GitHub Release with notes on what's new.
+3. Close the milestone.
+
+Versions follow [semantic versioning](https://semver.org/): the minor number goes up for a new feature (v1.1 to v1.2), the patch number for fixes only (v1.1.0 to v1.1.1), and the major number for big changes (v2.0, v3.0).
+
+## New ideas and bugs
+
+Open an issue for it, put it in the right milestone (or none if it's undecided), and add it to the project with no Sprint. It stays in the Backlog until it's planned into a sprint. A bug that blocks the current sprint can be added to that sprint directly.
+
+## Project automation
+
+The project's built-in workflows (project menu **⋯ → Workflows**) keep the board up to date:
+
+| Workflow | Sets Status to |
+|---|---|
+| Item added to project | Todo |
+| Pull request linked to issue | In Review |
+| Item closed | Done |
+| Pull request merged | Done |
+
+Moving an issue to **In Progress** is done by hand when its branch is created.

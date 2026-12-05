@@ -335,7 +335,7 @@ docs/
 
 ## Backlog
 
-Upcoming work is planned in versions and tracked on GitHub:
+Upcoming work is planned in versions and tracked on GitHub. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the versions, sprints, and issues fit together and how work moves through them.
 
 - [Sprint Board](https://github.com/users/tristabug/projects/6/views/2): the current sprint's issues by status
 - [Backlog](https://github.com/users/tristabug/projects/6/views/3): planned work not yet in a sprint, grouped by version
