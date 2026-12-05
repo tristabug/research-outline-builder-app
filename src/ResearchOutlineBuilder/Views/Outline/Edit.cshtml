@@ -1,0 +1,48 @@
+@model Outline
+@{
+    bool isCreate = ViewBag.Action == "Create";
+    ViewData["Title"] = isCreate ? "New Outline" : "Edit Outline";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">My Outlines</a></li>
+        @if (!isCreate)
+        {
+            <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@Model.OutlineId">@Model.Title</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@ViewBag.Action" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="OutlineId" />
+
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label> <span class="text-muted small">(optional)</span>
+        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary">@(isCreate ? "Create Outline" : "Save")</button>
+    @if (isCreate)
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    }
+    else
+    {
+        <a asp-action="Details" asp-route-id="@Model.OutlineId" class="btn btn-outline-secondary">Cancel</a>
+    }
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,49 @@
+@model Section
+@{
+    bool isAdd = ViewBag.Action == "Add";
+    ViewData["Title"] = isAdd ? "Add Section" : "Edit Section";
+    string[] standardNames = { "Introduction", "Literature Review", "Methodology", "Results", "Discussion", "Conclusion" };
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Outline" asp-action="Index">My Outlines</a></li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.OutlineId">@ViewBag.OutlineTitle</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@ViewBag.Action" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="SectionId" />
+    <input type="hidden" asp-for="OutlineId" />
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label">Section Name</label>
+        <input asp-for="Name" class="form-control" list="standard-section-names" autocomplete="off" />
+        <datalist id="standard-section-names">
+            @foreach (var name in standardNames)
+            {
+                <option value="@name"></option>
+            }
+        </datalist>
+        <div class="form-text">Pick a standard section from the list or type your own name.</div>
+        <span asp-validation-for="Name" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label"></label> <span class="text-muted small">(optional)</span>
+        <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary">@(isAdd ? "Add Section" : "Save")</button>
+    <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.OutlineId" class="btn btn-outline-secondary">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

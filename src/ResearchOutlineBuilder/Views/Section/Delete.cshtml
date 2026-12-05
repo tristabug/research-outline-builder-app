@@ -1,0 +1,29 @@
+@model Section
+@{
+    ViewData["Title"] = "Delete Section";
+    int linkCount = Model.SectionResources.Count;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Outline" asp-action="Index">My Outlines</a></li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.OutlineId">@Model.Outline.Title</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Delete Section</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">Are you sure you want to delete the "@Model.Name" section?</h1>
+
+<p>
+    This removes the section and its @linkCount resource @(linkCount == 1 ? "link" : "links") from the outline.
+    The resources themselves are not deleted and stay in the Resource Library.
+</p>
+
+<form asp-action="Delete" method="post">
+    <input type="hidden" asp-for="SectionId" />
+    <button type="submit" class="btn btn-danger">Delete Section</button>
+    <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.OutlineId"
+       asp-fragment="section-@Model.SectionId" class="btn btn-outline-secondary">Cancel</a>
+</form>

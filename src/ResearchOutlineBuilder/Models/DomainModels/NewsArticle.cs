@@ -19,5 +19,7 @@ namespace ResearchOutlineBuilder.Models
         [Display(Name = "URL")]
         [Url(ErrorMessage = "Please enter a valid URL.")]
         public string? Url { get; set; }
+
+        public override string Summary => WithYear(Publication, DatePublished?.Year);
     }
 }
