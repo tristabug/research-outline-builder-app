@@ -1,7 +1,14 @@
+using Microsoft.EntityFrameworkCore;
+using ResearchOutlineBuilder.Models;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+
+// SQL Server connection string comes from appsettings.json, overridden locally by appsettings.Development.json
+builder.Services.AddDbContext<ResearchOutlineContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("ResearchOutlineContext")));
 
 var app = builder.Build();
 
