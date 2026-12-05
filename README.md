@@ -335,9 +335,21 @@ docs/
 
 ## Backlog
 
-- **Resource change log and Resource Details page:** record every create, edit, archive, and restore (the ResourceChange tables in the plan), show it on a Resource Details page, and add the View button to the Resource Library
-- **Automated tests:** a test project covering the controllers and validation rules, so these checks run on every change
-- **Mendeley import** and **Word export** (see [Planned Integrations](#planned-integrations-stretch-goals))
-- **Drag-and-drop reordering** of sections
-- **User accounts and login**
+Upcoming work is planned in versions and tracked on GitHub:
+
+- [Sprint Board](https://github.com/users/tristabug/projects/6/views/2): the current sprint's issues by status
+- [Backlog](https://github.com/users/tristabug/projects/6/views/3): planned work not yet in a sprint, grouped by version
+- [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4): each version's issues by status
+- [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones): percent complete for each version
+
+Planned versions, in order:
+
+- **[v1.1: Change log & Resource Details](https://github.com/tristabug/research-outline-builder-app/milestone/1)**
+  - Record every create, edit, archive, and restore in a change log (the ResourceChange tables in the plan)
+  - A Resource Details page with all of a resource's fields, where it's used, and its change log, plus a View button in the Resource Library
+  - Automated tests covering the change log, controllers, and validation rules
+- **[v1.2: Drag-and-drop reordering](https://github.com/tristabug/research-outline-builder-app/milestone/2)** of sections, alongside the up/down arrows
+- **[v2.0: Word export](https://github.com/tristabug/research-outline-builder-app/milestone/3)** of an outline as a starting draft (see [Planned Integrations](#planned-integrations-stretch-goals))
+- **[v3.0: Accounts & login](https://github.com/tristabug/research-outline-builder-app/milestone/4)**, so each person has their own outlines and Resource Library
+- **[v3.1: Mendeley import](https://github.com/tristabug/research-outline-builder-app/milestone/5)** into the Resource Library (see [Planned Integrations](#planned-integrations-stretch-goals)). This comes after login so each user connects their own Mendeley account.
 
