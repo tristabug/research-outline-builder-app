@@ -223,29 +223,121 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Drag-and-drop reordering (arrow buttons come first)
 - User accounts and login
 
-## Wireframes
+## Wireframes and Screenshots
 
-Wireframes for three of the main pages, made in draw.io. The yellow notes beside each page point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
+Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data). The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
 
 ### Outline View
 
 The main screen. Sections are listed in order, with the resources attached to each one underneath.
 
+**Wireframe**
+
 ![Outline View wireframe](docs/wireframes/outline-view.drawio.png)
+
+**Prototype**
+
+![Outline View in the prototype](docs/screenshots/outline-view.png)
 
 ### Add Resource to Section
 
 Picking a resource from the library to attach to a section, with optional notes on how it will be used there.
 
+**Wireframe**
+
 ![Add Resource to Section wireframe](docs/wireframes/add-resource-to-section.drawio.png)
+
+**Prototype**
+
+![Add Resource to Section in the prototype](docs/screenshots/add-resource-to-section.png)
 
 ### Resource Library
 
 Every resource in one place, with separate active and archived views. Resources can be archived and restored, but never deleted.
 
+**Wireframe**
+
 ![Resource Library wireframe](docs/wireframes/resource-library.drawio.png)
+
+**Prototype**
+
+![Resource Library in the prototype](docs/screenshots/resource-library.png)
 
 ## Status
 
-Design stage. The pages and data model are planned out, and wireframes are done for three of the main pages (see above). Next is a prototype built from the MVC template, starting with the core outline and resource features. Integrations later in the semester.
+Working prototype. The core outline and resource features from the [Pages & Data](#pages--data) plan are built:
+
+- My Outlines, Create / Edit Outline, and the Outline View, with sections that can be added, edited, deleted, and moved up or down
+- The Resource Library with all four resource types: create (choose the type, then fill in its fields), edit, archive, and restore
+- Add Resource to Section, including creating a new resource and coming back with it selected
+- Validation for required fields, years, DOIs, and URLs, and sample data to try everything out
+
+Not built yet: the Resource Details page and the resource change log. See the [Backlog](#backlog).
+
+## Running Locally
+
+Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and Bootstrap 5.
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Docker](https://www.docker.com/products/docker-desktop/), to run SQL Server
+- The EF Core command-line tools: `dotnet tool install --global dotnet-ef`
+
+### Steps
+
+1. Start SQL Server in Docker, choosing a strong password for the `sa` login:
+
+   ```bash
+   docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=<your password>" \
+     -p 1433:1433 --name research-outline-sql -d mcr.microsoft.com/mssql/server:2022-latest
+   ```
+
+2. Create your local settings file from the example, then replace `<your SA password>` in it with the password from step 1. This file is gitignored, so the password stays on your machine.
+
+   ```bash
+   cd src/ResearchOutlineBuilder
+   cp appsettings.Development.example.json appsettings.Development.json
+   ```
+
+3. Build the app (this also downloads its NuGet packages, which `dotnet ef` needs), then create the database and load the sample data:
+
+   ```bash
+   dotnet build
+   dotnet ef database update
+   ```
+
+4. Run the app and open http://localhost:5161:
+
+   ```bash
+   dotnet run
+   ```
+
+On Windows with SQL Server LocalDB, skip steps 1 and 2: without a local settings file, the app uses the LocalDB connection string in `appsettings.json`.
+
+To start over with fresh sample data, run `dotnet ef database drop -f` and then `dotnet ef database update`.
+
+### Project Structure
+
+```
+src/ResearchOutlineBuilder/
+  Controllers/           Outline, Section, SectionResource (links), Resource
+  Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types
+  Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
+  Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
+  Models/Validation/     ValidYear attribute
+  Migrations/            EF Core migrations
+  Views/                 Razor views for each controller
+docs/
+  wireframes/            draw.io wireframes
+  screenshots/           prototype screenshots
+```
+
+## Backlog
+
+- **Resource change log and Resource Details page:** record every create, edit, archive, and restore (the ResourceChange tables in the plan), show it on a Resource Details page, and add the View button to the Resource Library
+- **Automated tests:** a test project covering the controllers and validation rules, so these checks run on every change
+- **Mendeley import** and **Word export** (see [Planned Integrations](#planned-integrations-stretch-goals))
+- **Drag-and-drop reordering** of sections
+- **User accounts and login**
 
