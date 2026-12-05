@@ -28,5 +28,20 @@ namespace ResearchOutlineBuilder.Models
 
         // navigation property
         public ICollection<SectionResource> SectionResources { get; set; } = new List<SectionResource>();
+
+        // display helpers (read-only, not stored in the database)
+        public string TypeName => ResourceType switch
+        {
+            ResourceType.JournalArticle => "Journal Article",
+            ResourceType.NewsArticle => "News Article",
+            _ => ResourceType.ToString()
+        };
+
+        // one-line summary shown under the title, e.g. "Smith, J. & Lee, K. (2021)"
+        public virtual string Summary => string.Empty;
+
+        protected static string WithYear(string? text, int? year) =>
+            string.Join(" ", new[] { text, year.HasValue ? $"({year})" : null }
+                .Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 }

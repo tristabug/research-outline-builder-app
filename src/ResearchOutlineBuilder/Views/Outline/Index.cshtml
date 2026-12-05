@@ -1,0 +1,47 @@
+@model IEnumerable<Outline>
+@{
+    ViewData["Title"] = "My Outlines";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My Outlines</h1>
+    <a asp-action="Create" class="btn btn-primary">+ New Outline</a>
+</div>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">No outlines yet. Create one to start planning a paper.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th class="text-center">Sections</th>
+                <th>Last Updated</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var outline in Model)
+            {
+                <tr>
+                    <td>
+                        <a asp-action="Details" asp-route-id="@outline.OutlineId" class="fw-semibold">@outline.Title</a>
+                        @if (!string.IsNullOrWhiteSpace(outline.Description))
+                        {
+                            <div class="small text-muted">@outline.Description</div>
+                        }
+                    </td>
+                    <td class="text-center">@outline.Sections.Count</td>
+                    <td class="text-nowrap">@outline.DateModified.ToString("MMM d, yyyy h:mm tt")</td>
+                    <td class="text-end text-nowrap">
+                        <a asp-action="Edit" asp-route-id="@outline.OutlineId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        <a asp-action="Delete" asp-route-id="@outline.OutlineId" class="btn btn-sm btn-outline-danger">Delete</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

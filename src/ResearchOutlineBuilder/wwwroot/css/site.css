@@ -29,3 +29,33 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* Outline View: section cards and resource rows */
+.section-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.375rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 1rem;
+}
+
+.resource-row {
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.badge-type {
+  background-color: var(--bs-light);
+  color: var(--bs-body-color);
+  border: 1px solid var(--bs-border-color);
+  font-weight: 500;
+  min-width: 7.5rem;
+}
+
+.badge-archived {
+  background-color: #e2d9f3;
+  color: #432874;
+  font-weight: 500;
+}

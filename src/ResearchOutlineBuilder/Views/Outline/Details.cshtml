@@ -1,0 +1,101 @@
+@model Outline
+@{
+    ViewData["Title"] = Model.Title;
+    var sections = Model.Sections.ToList();   // already ordered by Position
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">My Outlines</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">@Model.Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <p class="text-muted mb-0">@Model.Description</p>
+        }
+    </div>
+    <div class="text-nowrap">
+        <a asp-action="Edit" asp-route-id="@Model.OutlineId" class="btn btn-outline-secondary">Edit Outline</a>
+        <a asp-controller="Section" asp-action="Add" asp-route-outlineId="@Model.OutlineId" class="btn btn-primary">+ Add Section</a>
+    </div>
+</div>
+
+@if (!sections.Any())
+{
+    <p class="text-muted">This outline has no sections yet. Add one to get started.</p>
+}
+
+@for (int i = 0; i < sections.Count; i++)
+{
+    var sec = sections[i];
+    bool isFirst = i == 0;
+    bool isLast = i == sections.Count - 1;
+
+    <div class="section-card" id="section-@sec.SectionId">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+            <div>
+                <h2 class="h5 mb-0">@sec.Position. @sec.Name</h2>
+                @if (!string.IsNullOrWhiteSpace(sec.Notes))
+                {
+                    <div class="small text-muted">@sec.Notes</div>
+                }
+            </div>
+            <div class="d-flex gap-1 text-nowrap">
+                <form asp-controller="Section" asp-action="MoveUp" asp-route-id="@sec.SectionId" method="post">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move up"
+                            aria-label="Move @sec.Name up" disabled="@isFirst">&#9650;</button>
+                </form>
+                <form asp-controller="Section" asp-action="MoveDown" asp-route-id="@sec.SectionId" method="post">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move down"
+                            aria-label="Move @sec.Name down" disabled="@isLast">&#9660;</button>
+                </form>
+                <a asp-controller="Section" asp-action="Edit" asp-route-id="@sec.SectionId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <a asp-controller="Section" asp-action="Delete" asp-route-id="@sec.SectionId" class="btn btn-sm btn-outline-danger">Delete</a>
+            </div>
+        </div>
+
+        @if (!sec.SectionResources.Any())
+        {
+            <p class="text-muted small ms-3 mb-0">No resources yet.</p>
+        }
+
+        @foreach (var link in sec.SectionResources)
+        {
+            var resource = link.Resource;
+            var details = new List<string>();
+            if (!string.IsNullOrWhiteSpace(resource.Summary)) { details.Add(resource.Summary); }
+            if (!string.IsNullOrWhiteSpace(link.Notes)) { details.Add($"Notes: {link.Notes}"); }
+
+            <div class="resource-row d-flex justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-start gap-3">
+                    <div class="d-flex flex-column gap-1">
+                        <span class="badge rounded-pill badge-type">@resource.TypeName</span>
+                        @if (resource.IsArchived)
+                        {
+                            <span class="badge rounded-pill badge-archived">Archived</span>
+                        }
+                    </div>
+                    <div>
+                        <div class="fw-semibold">@resource.Title</div>
+                        @if (details.Any())
+                        {
+                            <div class="small text-muted">@string.Join(" · ", details)</div>
+                        }
+                    </div>
+                </div>
+                <div class="d-flex gap-1 text-nowrap">
+                    <a asp-controller="SectionResource" asp-action="EditNotes" asp-route-id="@link.SectionResourceId"
+                       class="btn btn-sm btn-outline-secondary">Edit Notes</a>
+                    <form asp-controller="SectionResource" asp-action="Remove" asp-route-id="@link.SectionResourceId" method="post">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Remove</button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

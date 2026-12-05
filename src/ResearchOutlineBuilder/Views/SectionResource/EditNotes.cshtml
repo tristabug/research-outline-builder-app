@@ -1,0 +1,34 @@
+@model SectionResource
+@{
+    ViewData["Title"] = "Edit Notes";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-controller="Outline" asp-action="Index">My Outlines</a></li>
+        <li class="breadcrumb-item">
+            <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.Section.OutlineId">@Model.Section.Outline.Title</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Edit Notes</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">Edit Notes</h1>
+<p class="text-muted mb-3">
+    <span class="badge rounded-pill badge-type">@Model.Resource.TypeName</span>
+    <strong>@Model.Resource.Title</strong> in <strong>@Model.Section.Name</strong>
+</p>
+
+<form asp-action="EditNotes" method="post" class="col-lg-8">
+    <input type="hidden" asp-for="SectionResourceId" />
+
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label">Notes for this section</label> <span class="text-muted small">(optional)</span>
+        <textarea asp-for="Notes" class="form-control" rows="3"
+                  placeholder="How you plan to use this resource in this part of the paper"></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a asp-controller="Outline" asp-action="Details" asp-route-id="@Model.Section.OutlineId"
+       asp-fragment="section-@Model.SectionId" class="btn btn-outline-secondary">Cancel</a>
+</form>

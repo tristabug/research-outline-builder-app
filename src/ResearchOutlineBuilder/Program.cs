@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
 // SQL Server connection string comes from appsettings.json, overridden locally by appsettings.Development.json
 builder.Services.AddDbContext<ResearchOutlineContext>(options =>
@@ -27,9 +28,17 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// Outline View at /outlines/{id}
+app.MapControllerRoute(
+    name: "outline",
+    pattern: "outlines/{id:int}",
+    defaults: new { controller = "Outline", action = "Details" })
+    .WithStaticAssets();
+
+// My Outlines is the home page
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "{controller=Outline}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 
