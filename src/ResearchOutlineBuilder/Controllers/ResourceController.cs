@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;    // QueryHelpers
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Models;
@@ -80,7 +81,12 @@ namespace ResearchOutlineBuilder.Controllers
             context.SaveChanges();
 
             TempData["message"] = $"Created {resource.TypeName.ToLower()} \"{resource.Title}\".";
-            return RedirectBack(returnUrl);
+
+            // going back to another page (e.g. Add Resource to Section): pass the new
+            // resource's id along so that page can select it
+            if (Url.IsLocalUrl(returnUrl))
+                return Redirect(QueryHelpers.AddQueryString(returnUrl, "resourceId", resource.ResourceId.ToString()));
+            return RedirectToAction("Index");
         }
 
         [HttpGet]

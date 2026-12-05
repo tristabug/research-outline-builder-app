@@ -54,6 +54,16 @@ body {
   min-width: 7.5rem;
 }
 
+/* Add Resource to Section: selectable resource rows */
+.resource-option {
+  cursor: pointer;
+}
+
+.resource-option:has(input:checked) {
+  background-color: var(--bs-primary-bg-subtle);
+  border-color: var(--bs-primary-border-subtle);
+}
+
 .badge-archived {
   background-color: #e2d9f3;
   color: #432874;

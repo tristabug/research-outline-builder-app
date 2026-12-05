@@ -35,6 +35,13 @@ app.MapControllerRoute(
     defaults: new { controller = "Outline", action = "Details" })
     .WithStaticAssets();
 
+// Add Resource to Section at /sections/{sectionId}/resources/add
+app.MapControllerRoute(
+    name: "add_resource",
+    pattern: "sections/{sectionId:int}/resources/add",
+    defaults: new { controller = "SectionResource", action = "Add" })
+    .WithStaticAssets();
+
 // Resource Library at /resources
 app.MapControllerRoute(
     name: "resources",
