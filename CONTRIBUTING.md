@@ -35,14 +35,14 @@ Only the next version is planned in detail. Later versions stay as epics until i
 When the current version ships (or is close to shipping), plan the next one:
 
 1. Open the next milestone's epic and turn its scope into issues, using the [issue format](#issue-format) below.
-2. Put each issue in the milestone, add it to the project, and note any "Depends on #N".
+2. Put each issue in the milestone and note any "Depends on #N". New issues are added to the project automatically (see [Project automation](#project-automation)).
 3. Add new options to the project's **Sprint** field (for example Sprint 3, Sprint 4). Each option's description holds "2 weeks" and the sprint's goal.
 4. Give each issue a Sprint and set its Status to Todo. In the table view, drag the issues into the order they should be done.
-5. Close the epic with a comment linking the issues it was broken into.
+5. Close the epic with a comment linking the issues it was broken into. Closing it moves its card to Done.
 
 ## Each sprint
 
-1. **Sprint planning.** Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues. If the sprint holds too much for two weeks, move the last issues to the next sprint.
+1. **Sprint planning.** Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
 2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue).
 3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
 
@@ -99,17 +99,19 @@ Versions follow [semantic versioning](https://semver.org/): the minor number goe
 
 ## New ideas and bugs
 
-Open an issue for it, put it in the right milestone (or none if it's undecided), and add it to the project with no Sprint. It stays in the Backlog until it's planned into a sprint. A bug that blocks the current sprint can be added to that sprint directly.
+Open an issue for it and put it in the right milestone (or none if it's undecided). It's added to the project automatically as Todo with no Sprint, so it shows up in the Backlog until it's planned into a sprint. To drop an idea, close the issue with **Close as not planned**. A bug that blocks the current sprint can be added to that sprint directly.
 
 ## Project automation
 
 The project's built-in workflows (project menu **⋯ → Workflows**) keep the board up to date:
 
-| Workflow | Sets Status to |
+| Workflow | What it does |
 |---|---|
-| Item added to project | Todo |
-| Pull request linked to issue | In Review |
-| Item closed | Done |
-| Pull request merged | Done |
+| Auto-add to project | Adds new open issues from this repo to the project (filter `is:issue is:open`). Pull requests aren't added, so each piece of work has one card. |
+| Auto-add sub-issues to project | Adds an issue's sub-issues to the project when they're created |
+| Item added to project | Sets Status to **Todo** |
+| Pull request linked to issue | Sets Status to **In Review** when a pull request says "Closes #N" |
+| Item closed | Sets Status to **Done** |
+| Pull request merged | Sets Status to **Done** |
 
-Moving an issue to **In Progress** is done by hand when its branch is created.
+**Auto-close issue** is off: moving a card to Done doesn't close its issue. Issues close when their pull request merges, or by closing them directly. Moving an issue to **In Progress** is done by hand when its branch is created. Sprint and milestone are never set automatically.
