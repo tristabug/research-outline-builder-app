@@ -35,6 +35,13 @@ app.MapControllerRoute(
     defaults: new { controller = "Outline", action = "Details" })
     .WithStaticAssets();
 
+// Resource Library at /resources
+app.MapControllerRoute(
+    name: "resources",
+    pattern: "resources",
+    defaults: new { controller = "Resource", action = "Index" })
+    .WithStaticAssets();
+
 // My Outlines is the home page
 app.MapControllerRoute(
     name: "default",

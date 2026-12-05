@@ -1,0 +1,25 @@
+@model NewsArticle
+
+<div class="mb-3">
+    <label asp-for="Publication" class="form-label"></label>
+    <input asp-for="Publication" class="form-control" />
+    <span asp-validation-for="Publication" class="text-danger small"></span>
+</div>
+
+<div class="row">
+    <div class="col-sm-8 mb-3">
+        <label asp-for="Authors" class="form-label"></label> <span class="text-muted small">(optional)</span>
+        <input asp-for="Authors" class="form-control" />
+    </div>
+    <div class="col-sm-4 mb-3">
+        <label asp-for="DatePublished" class="form-label"></label>
+        <input asp-for="DatePublished" class="form-control" />
+        <span asp-validation-for="DatePublished" class="text-danger small"></span>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Url" class="form-label"></label>
+    <input asp-for="Url" class="form-control" placeholder="https://" />
+    <span asp-validation-for="Url" class="text-danger small"></span>
+</div>

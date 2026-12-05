@@ -1,0 +1,112 @@
+@model ResourceLibraryViewModel
+@{
+    ViewData["Title"] = "Resource Library";
+    string? status = Model.ShowArchived ? "archived" : null;
+    string? typeValue = Model.Type?.ToString();
+    var typeOptions = new[]
+    {
+        (ResourceType.JournalArticle, "Journal Article"),
+        (ResourceType.NewsArticle, "News Article"),
+        (ResourceType.Media, "Media"),
+        (ResourceType.Placeholder, "Placeholder")
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Resource Library</h1>
+    <a asp-action="Create" class="btn btn-primary">+ Create Resource</a>
+</div>
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <ul class="nav nav-pills">
+        <li class="nav-item">
+            <a class="nav-link @(Model.ShowArchived ? "" : "active")" asp-action="Index"
+               asp-route-type="@typeValue" asp-route-search="@Model.Search">Active (@Model.ActiveCount)</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.ShowArchived ? "active" : "")" asp-action="Index" asp-route-status="archived"
+               asp-route-type="@typeValue" asp-route-search="@Model.Search">Archived (@Model.ArchivedCount)</a>
+        </li>
+    </ul>
+
+    <form asp-action="Index" method="get" class="d-flex flex-grow-1 gap-2" role="search">
+        @if (status != null)
+        {
+            <input type="hidden" name="status" value="@status" />
+        }
+        <select name="type" class="form-select w-auto" aria-label="Filter by type">
+            <option value="">All types</option>
+            @foreach (var (value, label) in typeOptions)
+            {
+                <option value="@value" selected="@(Model.Type == value)">@label</option>
+            }
+        </select>
+        <input type="search" name="search" value="@Model.Search" class="form-control" placeholder="Search by title..." aria-label="Search by title" />
+        <button type="submit" class="btn btn-outline-primary">Search</button>
+        @if (Model.Type != null || Model.Search != null)
+        {
+            <a asp-action="Index" asp-route-status="@status" class="btn btn-link">Clear</a>
+        }
+    </form>
+</div>
+
+@if (!Model.Items.Any())
+{
+    <p class="text-muted">
+        @if (Model.Type != null || Model.Search != null)
+        {
+            @:No resources match these filters.
+        }
+        else if (Model.ShowArchived)
+        {
+            @:No archived resources.
+        }
+        else
+        {
+            @:No resources yet. Create one to start building your library.
+        }
+    </p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Type</th>
+                <th>Title</th>
+                <th>Description</th>
+                <th class="text-nowrap">Used in</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                var resource = item.Resource;
+                string description = resource.Description.Length > 90
+                    ? resource.Description[..90].TrimEnd() + "..."
+                    : resource.Description;
+
+                <tr>
+                    <td><span class="badge rounded-pill badge-type">@resource.TypeName</span></td>
+                    <td class="fw-semibold">@resource.Title</td>
+                    <td class="small text-muted">@description</td>
+                    <td class="text-nowrap">@item.SectionCount @(item.SectionCount == 1 ? "section" : "sections")</td>
+                    <td class="text-end text-nowrap">
+                        @if (resource.IsArchived)
+                        {
+                            <form asp-action="Restore" asp-route-id="@resource.ResourceId" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Restore</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a asp-action="Edit" asp-route-id="@resource.ResourceId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <a asp-action="Archive" asp-route-id="@resource.ResourceId" class="btn btn-sm btn-outline-secondary">Archive</a>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
