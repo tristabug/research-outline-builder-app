@@ -16,4 +16,10 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 
+  <!-- Local-only settings stay out of the publish output, so they're never deployed.
+       appsettings.Development.json holds the local database password. -->
+  <ItemGroup>
+    <Content Update="appsettings.Development.json;appsettings.Development.example.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

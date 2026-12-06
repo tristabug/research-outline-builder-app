@@ -486,3 +486,6 @@ $RECYCLE.BIN/
 
 # Local-only settings (holds the SQL Server SA connection string)
 appsettings.Development.json
+
+# Local-only notes with real hosting details (see docs/DEPLOYMENT.md)
+*.local.md

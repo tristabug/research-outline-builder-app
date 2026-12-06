@@ -356,6 +356,7 @@ src/ResearchOutlineBuilder/
   Migrations/            EF Core migrations
   Views/                 Razor views for each controller
 docs/
+  DEPLOYMENT.md          how the hosted app is set up and deployed
   wireframes/            draw.io wireframes
   screenshots/           prototype screenshots
 ```
