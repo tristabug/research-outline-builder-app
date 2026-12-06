@@ -276,17 +276,17 @@ Not built yet: the Resource Details page and the resource change log. See the [B
 
 ## Running Locally
 
-Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and Bootstrap 5.
+Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and Bootstrap 5. Follow the steps for your operating system, then open the app at http://localhost:5161.
 
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Docker](https://www.docker.com/products/docker-desktop/), to run SQL Server
 - The EF Core command-line tools: `dotnet tool install --global dotnet-ef`
+- SQL Server: Docker on macOS and Linux, or LocalDB on Windows (see below)
 
-### Steps
+### macOS / Linux (Docker)
 
-1. Start SQL Server in Docker, choosing a strong password for the `sa` login:
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start SQL Server in a container, choosing a strong password for the `sa` login:
 
    ```bash
    docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=<your password>" \
@@ -307,15 +307,42 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and
    dotnet ef database update
    ```
 
-4. Run the app and open http://localhost:5161:
+4. Run the app:
 
    ```bash
    dotnet run
    ```
 
-On Windows with SQL Server LocalDB, skip steps 1 and 2: without a local settings file, the app uses the LocalDB connection string in `appsettings.json`.
+After restarting your computer, start Docker Desktop and then the container (`docker start research-outline-sql`) before running the app.
 
-To start over with fresh sample data, run `dotnet ef database drop -f` and then `dotnet ef database update`.
+### Windows (LocalDB)
+
+On Windows the app uses SQL Server LocalDB, so there's no Docker and no settings file to create: the LocalDB connection string is already in `appsettings.json`.
+
+1. Install LocalDB in one of these ways:
+   - [Visual Studio 2026](https://visualstudio.microsoft.com/) (the free Community edition works) with the **ASP.NET and web development** workload, which also installs the .NET 10 SDK
+   - [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads), choosing **LocalDB** in the installer
+
+2. Build the app, then create the database and load the sample data:
+
+   ```powershell
+   cd src\ResearchOutlineBuilder
+   dotnet build
+   dotnet ef database update
+   ```
+
+3. Run the app with `dotnet run`, or open `ResearchOutlineBuilder.slnx` in Visual Studio and press **F5**.
+
+Docker also works on Windows: follow the macOS / Linux steps in PowerShell, but put the `docker run` command on one line or end its first line with a backtick (`` ` ``) instead of `\`.
+
+### Starting Over
+
+To reset the database to the sample data, run these from `src/ResearchOutlineBuilder`:
+
+```bash
+dotnet ef database drop -f
+dotnet ef database update
+```
 
 ### Project Structure
 
