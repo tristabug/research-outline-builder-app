@@ -21,7 +21,7 @@ Version (milestone), e.g. v1.1
 
 | Term | What it means in this repo | Where it lives on GitHub |
 |---|---|---|
-| **Version** | A usable release of the app that adds one meaningful feature, such as "v1.1: Change log & Resource Details". Versions are done in order. | A **milestone** while it's being built; a **tag and Release** once it ships |
+| **Version** | A usable release of the app that adds one meaningful feature, such as "v1.1: Accounts & Login". Versions are done in order. | A **milestone** while it's being built; a **tag and Release** once it ships |
 | **Epic** | A placeholder for a version that hasn't been planned yet. It holds the version's goal, rough scope, and size estimate. Each future version has one epic. | An issue with the `epic` label in that version's milestone |
 | **Sprint** | Two weeks of work toward the current version, with a goal. Sprints are numbered across the whole project (Sprint 3 follows Sprint 2, even in a new version). | The **Sprint** field on the project. Sprints have no fixed dates. |
 | **Issue** | One piece of work small enough for a single pull request, with tasks and a "Done when" check. | An issue in the version's milestone, with its Sprint set |
@@ -56,7 +56,7 @@ When the current version ships (or is close to shipping), plan the next one:
 ### Issue format
 
 ```
-Part X of N of vX.Y · **Sprint N** · **SDLC phase:** implementation
+Part X of N of vX.Y · **SDLC phase:** implementation
 
 Depends on #N
 
@@ -72,6 +72,8 @@ Risks, decisions, or things to watch for.
 ## Done when
 - A check anyone can run to confirm the issue is finished
 ```
+
+Never write the sprint in an issue's description. The issue's **Sprint** field on the project is the only record of its sprint, so moving an issue to another sprint, or back to the Backlog, never leaves its description out of date.
 
 ### Pull request format
 
