@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ResearchOutlineBuilder.Models
 {
-    public class ResearchOutlineContext : DbContext
+    // IdentityDbContext adds the account tables (AspNetUsers, AspNetRoles, and so on)
+    // to the same database as the app's own tables.
+    public class ResearchOutlineContext : IdentityDbContext<ApplicationUser>
     {
         public ResearchOutlineContext(DbContextOptions<ResearchOutlineContext> options)
             : base(options)
@@ -15,6 +18,9 @@ namespace ResearchOutlineBuilder.Models
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // configure the Identity tables first
+            base.OnModelCreating(modelBuilder);
+
             // configure entities
             modelBuilder.ApplyConfiguration(new ConfigureOutlines());
             modelBuilder.ApplyConfiguration(new ConfigureSections());

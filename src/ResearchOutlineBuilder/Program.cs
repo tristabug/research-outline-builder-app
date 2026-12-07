@@ -22,6 +22,25 @@ builder.Services.AddDbContext<ResearchOutlineContext>(options =>
             maxRetryDelay: TimeSpan.FromSeconds(30),
             errorNumbersToAdd: null)));
 
+// Accounts (ASP.NET Core Identity) with its built-in Register, Log in, and Log out pages.
+// Accounts are stored in the same database, through ResearchOutlineContext.
+builder.Services
+    .AddDefaultIdentity<ApplicationUser>(options =>
+    {
+        // there's no email sender, so accounts can't be confirmed by email
+        options.SignIn.RequireConfirmedAccount = false;
+        options.User.RequireUniqueEmail = true;
+
+        // at least 8 characters, with an uppercase letter, a lowercase letter, and a number
+        options.Password.RequiredLength = 8;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireNonAlphanumeric = false;
+    })
+    .AddEntityFrameworkStores<ResearchOutlineContext>();
+builder.Services.AddRazorPages();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -35,6 +54,33 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+// Identity's built-in UI includes pages this app can't support: anything that sends email
+// (there's no email sender), external logins, two-factor sign-in, and personal-data downloads.
+// They return Not Found, and the Log in, Register, and account pages don't link to them.
+string[] unsupportedIdentityPages =
+[
+    "ForgotPassword", "ForgotPasswordConfirmation", "ResetPassword", "ResetPasswordConfirmation",
+    "ResendEmailConfirmation", "ConfirmEmail", "ConfirmEmailChange", "RegisterConfirmation",
+    "ExternalLogin", "LoginWith2fa", "LoginWithRecoveryCode",
+    "Manage/Email", "Manage/ExternalLogins", "Manage/SetPassword",
+    "Manage/TwoFactorAuthentication", "Manage/EnableAuthenticator", "Manage/ResetAuthenticator",
+    "Manage/GenerateRecoveryCodes", "Manage/ShowRecoveryCodes", "Manage/Disable2fa",
+    "Manage/PersonalData", "Manage/DownloadPersonalData", "Manage/DeletePersonalData",
+];
+app.Use(async (context, next) =>
+{
+    // StartsWithSegments ignores case and matches whole segments, so "ForgotPassword"
+    // doesn't also match "ForgotPasswordConfirmation"
+    if (unsupportedIdentityPages.Any(page =>
+            context.Request.Path.StartsWithSegments($"/Identity/Account/{page}")))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
+
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
@@ -66,5 +112,8 @@ app.MapControllerRoute(
     pattern: "{controller=Outline}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+// Identity's Register, Log in, Log out, and account pages, under /identity/account/
+app.MapRazorPages()
+    .WithStaticAssets();
 
 app.Run();

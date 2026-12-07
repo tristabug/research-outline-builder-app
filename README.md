@@ -115,6 +115,17 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 **11. Delete Confirmation** (outline or section)
 - Asks "Are you sure?" before deleting. Deleting a section removes its links to resources, and deleting an outline removes its sections and their links. The resources themselves are never deleted and stay in the Resource Library.
 
+**12. Register** (`/identity/account/register`)
+- **Inputs:** Email (required, one account per email), Password and Confirm password (at least 8 characters, with an uppercase letter, a lowercase letter, and a number)
+- **After registering:** you're signed in and go to My Outlines
+- Linked from **Register** in the navbar when you're signed out
+
+**13. Log in** (`/identity/account/login`)
+- **Inputs:** Email, Password, Remember me
+- **After logging in:** goes back to the page you came from, or My Outlines
+- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password)
+- There's no "forgot password" option: the app doesn't send email. Keep your password somewhere safe.
+
 ### Data
 
 **Outline**
@@ -211,6 +222,8 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Archiving a resource sets IsArchived to true. Its existing SectionResource links stay as they are, so outlines that already use it don't change.
 - Archived resources are left out of the list on the Add Resource to Section page.
 - Restoring a resource sets IsArchived back to false and clears DateArchived. It can then be added to sections again, and its existing links are unchanged.
+
+**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`. Passwords are stored only as hashes.
 
 **Storage plan:** all four resource types go in one Resources table, with a column that records each row's type. Entity Framework Core supports this directly (it's called table-per-hierarchy). The SectionResource table connects sections and resources, and an outline can be loaded with all its sections and their resources in one query.
 
@@ -315,6 +328,8 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and
    dotnet run
    ```
 
+5. The first time, choose **Register** in the navbar and create an account.
+
 After restarting your computer, start Docker Desktop and then the container (`docker start research-outline-sql`) before running the app.
 
 ### Windows (LocalDB)
@@ -335,11 +350,32 @@ On Windows the app uses SQL Server LocalDB, so there's no Docker and no settings
 
 3. Run the app with `dotnet run`, or open `ResearchOutlineBuilder.slnx` in Visual Studio and press **F5**.
 
+4. The first time, choose **Register** in the navbar and create an account.
+
 Docker also works on Windows: follow the macOS / Linux steps in PowerShell, but put the `docker run` command on one line or end its first line with a backtick (`` ` ``) instead of `\`.
+
+### Backing Up the Database
+
+Back up your local database before applying new migrations (`dotnet ef database update` after pulling changes), so you can go back if something goes wrong. Replace `<your password>` with your `sa` password.
+
+macOS / Linux (Docker):
+
+```bash
+docker exec research-outline-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<your password>" -C \
+  -Q "BACKUP DATABASE [ResearchOutlineBuilder] TO DISK = N'/var/opt/mssql/data/ResearchOutlineBuilder.bak' WITH INIT"
+```
+
+Windows (LocalDB), in PowerShell (`sqlcmd` comes with Visual Studio's SQL Server tools, or [install it](https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-utility)):
+
+```powershell
+sqlcmd -S "(localdb)\mssqllocaldb" -Q "BACKUP DATABASE [ResearchOutlineBuilder] TO DISK = N'$env:USERPROFILE\ResearchOutlineBuilder.bak' WITH INIT"
+```
+
+Each backup replaces the last one. To restore it, stop the app, then run the same command with `RESTORE DATABASE [ResearchOutlineBuilder] FROM DISK = N'…' WITH REPLACE` in place of `BACKUP DATABASE … WITH INIT`.
 
 ### Starting Over
 
-To reset the database to the sample data, run these from `src/ResearchOutlineBuilder`:
+To reset the database to the sample data, run these from `src/ResearchOutlineBuilder`. This also deletes every account, so you'll register again afterward:
 
 ```bash
 dotnet ef database drop -f
@@ -350,8 +386,9 @@ dotnet ef database update
 
 ```
 src/ResearchOutlineBuilder/
+  Areas/Identity/Pages/  the Log in and Register pages and the account menu, changed from Identity's built-in versions
   Controllers/           Outline, Section, SectionResource (links), Resource
-  Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types
+  Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types, ApplicationUser (accounts)
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
   Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
