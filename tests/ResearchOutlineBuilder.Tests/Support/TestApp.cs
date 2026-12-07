@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -30,4 +31,34 @@ public sealed class TestApp(TestDatabase db) : WebApplicationFactory<Program>
     // so a test can see where a page sends it.
     public HttpClient CreateBrowser() =>
         CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+}
+
+// Filling in the app's forms the way a browser does: load the page for its anti-forgery
+// token, then post the fields with it.
+public static class BrowserExtensions
+{
+    public static async Task<HttpResponseMessage> SubmitAsync(this HttpClient browser, string page,
+        Dictionary<string, string> fields, string? postTo = null)
+    {
+        var html = await browser.GetStringAsync(page);
+        var token = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        return await browser.PostAsync(postTo ?? page,
+            new FormUrlEncodedContent(new Dictionary<string, string>(fields) { ["__RequestVerificationToken"] = token }));
+    }
+
+    public static Task<HttpResponseMessage> RegisterAsync(this HttpClient browser, string email) =>
+        browser.SubmitAsync("/identity/account/register", new()
+        {
+            ["Input.Email"] = email,
+            ["Input.Password"] = TestDatabase.Password,
+            ["Input.ConfirmPassword"] = TestDatabase.Password,
+        });
+
+    public static Task<HttpResponseMessage> LogInAsync(this HttpClient browser, string email, string password = TestDatabase.Password) =>
+        browser.SubmitAsync("/identity/account/login", new()
+        {
+            ["Input.Email"] = email,
+            ["Input.Password"] = password,
+            ["Input.RememberMe"] = "false",
+        });
 }
