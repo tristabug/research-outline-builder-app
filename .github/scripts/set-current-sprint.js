@@ -12,7 +12,7 @@
 
 const ACTIVE_STATUSES = ['In Progress', 'In Review'];
 
-module.exports = async ({ github, context, core }) => {
+const main = async ({ github, context, core }) => {
   const sprintName = (process.env.CURRENT_SPRINT || '').trim();
   const owner = process.env.PROJECT_OWNER;
   const number = Number(process.env.PROJECT_NUMBER);
@@ -139,26 +139,38 @@ async function activeItemsWithoutSprint(github, owner, number, repo) {
   return found;
 }
 
-// cards for the issues a pull request closes ("Closes #N")
+// cards for the issues a pull request closes ("Closes #N"). GitHub only links
+// pull requests into the default branch, so the description is read as well,
+// for pull requests into other branches (such as dev).
 async function itemsForPullRequest(github, context, projectId) {
+  const pr = context.payload.pull_request;
   const { repository } = await github.graphql(
     `query($owner: String!, $repo: String!, $number: Int!) {
       repository(owner: $owner, name: $repo) {
-        pullRequest(number: $number) {
-          closingIssuesReferences(first: 20) {
-            nodes { number projectItems(first: 20) { nodes { id project { id } ${SPRINT_FIELD} } } }
-          }
-        }
+        pullRequest(number: $number) { closingIssuesReferences(first: 20) { nodes { number } } }
       }
     }`,
-    { owner: context.repo.owner, repo: context.repo.repo, number: context.payload.pull_request.number }
+    { owner: context.repo.owner, repo: context.repo.repo, number: pr.number }
   );
-  return repository.pullRequest.closingIssuesReferences.nodes.flatMap(issue =>
-    cardsInProject(issue, projectId));
+  const numbers = new Set([
+    ...repository.pullRequest.closingIssuesReferences.nodes.map(i => i.number),
+    ...closingRefs(pr.body),
+  ]);
+  const items = [];
+  for (const number of numbers) {
+    items.push(...await itemsForIssue(github, context, projectId, number));
+  }
+  return items;
 }
 
-// the card for the issue that was just closed
-async function itemsForIssue(github, context, projectId) {
+// issue numbers after a closing keyword in a description: "Closes #12", "fixes #3"
+function closingRefs(body) {
+  const pattern = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b/gi;
+  return [...(body || '').matchAll(pattern)].map(m => Number(m[1]));
+}
+
+// the card for one issue
+async function itemsForIssue(github, context, projectId, number = context.payload.issue.number) {
   const { repository } = await github.graphql(
     `query($owner: String!, $repo: String!, $number: Int!) {
       repository(owner: $owner, name: $repo) {
@@ -167,9 +179,9 @@ async function itemsForIssue(github, context, projectId) {
         }
       }
     }`,
-    { owner: context.repo.owner, repo: context.repo.repo, number: context.payload.issue.number }
+    { owner: context.repo.owner, repo: context.repo.repo, number }
   );
-  return cardsInProject(repository.issue, projectId);
+  return repository.issue ? cardsInProject(repository.issue, projectId) : [];
 }
 
 function cardsInProject(issue, projectId) {
@@ -177,3 +189,6 @@ function cardsInProject(issue, projectId) {
     .filter(item => item.project.id === projectId)
     .map(item => ({ itemId: item.id, number: issue.number, sprint: item.sprint?.name }));
 }
+
+module.exports = main;
+module.exports.closingRefs = closingRefs;
