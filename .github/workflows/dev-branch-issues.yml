@@ -1,7 +1,7 @@
 # Board updates for pull requests into dev. GitHub only links a pull request to the
 # issues it closes ("Closes #N") when it targets the default branch (main), so for
 # pull requests into dev this does what GitHub would: In Review when the pull request
-# opens, and closed (then Done) when it merges. See "While main is frozen" in
+# opens, and closed (then Done) when it merges. See "Dev branch issues action" in
 # CONTRIBUTING.md.
 name: Dev branch issues
 

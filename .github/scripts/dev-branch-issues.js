@@ -1,5 +1,5 @@
 // Board updates for pull requests into a branch other than the default branch
-// (dev, while main is frozen). GitHub only links a pull request to the issues it
+// (dev, where finished work waits for a release). GitHub only links a pull request to the issues it
 // closes ("Closes #N") when it targets the default branch, so its built-in steps
 // don't happen for these. Run by .github/workflows/dev-branch-issues.yml through
 // actions/github-script, which passes in github, context, and core.

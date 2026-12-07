@@ -30,7 +30,7 @@ The real resource names (resource group, web app, SQL server, database) aren't k
 Each time you deploy, paste that block into the terminal first. Every command below uses those variables. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
 ## Deploy a new version
-Deploy after a pull request merges into `main`.
+Deploy only from `main`, after a release merges `dev` into it, or after an urgent fix to the released version (see Branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-main-and-dev)). Work merged into `dev` isn't deployed until it's released.
 
 **1. Get the latest `main`.**
 

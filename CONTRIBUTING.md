@@ -11,17 +11,19 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 | How far along each version is | [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4) and the [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones) page |
 | What has shipped | [Releases](https://github.com/tristabug/research-outline-builder-app/releases) |
 
-## While main is frozen (until about 2026-12-13)
+## Branches: main and dev
 
-`main` is the version of the app submitted for a class, so it stays exactly as it is until grading ends (about 2026-12-13): anyone who clones the repo or views it on GitHub gets that version. Until then, all work goes to the **`dev`** branch, docs included. The rest of this guide still applies, with these differences:
+| Branch | What it holds |
+|---|---|
+| `main` | The **released** app: what's deployed, what someone gets when they clone the repo, and what GitHub shows on the repo's page. It only changes at a release (or for an urgent fix to the released version). It's the repo's default branch. |
+| `dev` | Finished, merged work that **hasn't been released yet**. Every issue's branch starts from `dev`, and every pull request goes into `dev`, docs included. |
 
-- **Branch from `dev`**, not `main`: `git checkout dev && git pull`, then create the issue's branch.
-- **Open pull requests into `dev`**: `gh pr create --base dev`, or choose `dev` as the base branch on GitHub.
-- **"Closes #N" still updates the board**, through the [Dev branch issues](.github/workflows/dev-branch-issues.yml) action. GitHub itself only links pull requests to issues when they target the default branch, so the action does it instead: when the pull request opens (not as a draft), its issues move to **In Review**; when it merges, they're closed and move to **Done**. The issue's card won't list the pull request under **Linked pull requests**, and the pull request's sidebar won't show the issue.
-- **A real fix to the class version** goes in a pull request into `main`; then merge `main` into `dev` so both have it.
-- **No deploys** from `dev`.
+- **Each issue:** branch from an up-to-date `dev` (`git checkout dev && git pull`), and open the pull request into `dev` (`gh pr create --base dev`, or choose `dev` as the base branch on GitHub).
+- **A release** merges `dev` into `main` (see [Releasing a version](#releasing-a-version)). That's how work reaches `main`, and only then is it deployed.
+- **An urgent fix to the released version:** branch from `main`, open the pull request into `main`, release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
+- **Not before 2026-12-13:** `main` is the version submitted for a class until grading ends, so no release or fix goes into `main` before then.
 
-Bringing `dev` into `main` after grading is tracked in #56.
+"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. The one difference from pull requests into `main`: the issue's card doesn't list the pull request under **Linked pull requests**.
 
 ## How the work is organized
 
@@ -67,10 +69,10 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## The steps for one issue
 
-1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within a few minutes. Then create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within a few minutes. Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
-3. **Open a pull request.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
-4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `main`. "Closes #N" closes the issue, which moves it to **Done**.
+3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
+4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
 
 ### Issue templates and labels
 
@@ -131,11 +133,12 @@ Closes #N
 
 When every issue in the milestone is closed:
 
-1. Update the README's **Status** and **Backlog** sections and any screenshots.
-2. Deploy and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-3. Tag `main` and publish a GitHub Release with notes on what's new.
-4. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
-5. Close the milestone.
+1. Update the README's **Status** and **Backlog** sections and any screenshots (a pull request into `dev`, like any other change).
+2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release. Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
+3. Deploy `main` and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+4. Tag `main` and publish a GitHub Release with notes on what's new.
+5. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
+6. Close the milestone.
 
 Versions follow [semantic versioning](https://semver.org/): the minor number goes up for a new feature (v1.1 to v1.2), the patch number for fixes only (v1.1.0 to v1.1.1), and the major number for big changes (v2.0, v3.0).
 
@@ -148,7 +151,7 @@ Work that isn't part of a version's plan (a bug, a docs fix, a chore, a small im
 - **Label:** create it from the matching template, which applies its type label.
 - **No epic, no milestone,** unless it's specific to a version's work (then make it a sub-issue of that version's epic) or has to ship with a particular version (for example, a bug that blocks its release). Milestones stay a measure of one version's feature.
 - **Sprint:** none until it's started, so it waits in the Backlog view under **No milestone**. When you start it (move it to In Progress, or open its pull request), the [Set current sprint](#set-current-sprint-action) action gives it the current sprint, so the sprint records everything done in it. A bug that blocks the current sprint can be added to that sprint right away.
-- **Releases:** it still ships in the next release. **Generate release notes** on the GitHub Release lists every merged pull request, including these.
+- **Releases:** like everything else, it merges into `dev` and ships with the next release, so list it in that release's pull request and notes. An urgent fix to the released version goes into `main` instead (see [Branches](#branches-main-and-dev)).
 
 To drop an idea, close its issue with **Close as not planned**.
 
@@ -166,6 +169,16 @@ The project's built-in workflows (project menu **⋯ → Workflows**) keep the b
 | Pull request merged | Sets Status to **Done** |
 
 **Auto-close issue** is off: moving a card to Done doesn't close its issue. Issues close when their pull request merges, or by closing them directly. Moving an issue to **In Progress** is done by hand when its branch is created. Milestones are never set automatically. Sprints are set only by the action below, and only on issues that don't have one.
+
+### Dev branch issues action
+
+GitHub only links a pull request to the issues it closes ("Closes #N") when the pull request targets the default branch, `main`. Pull requests into `dev` don't get that, so an action ([`.github/workflows/dev-branch-issues.yml`](.github/workflows/dev-branch-issues.yml)) does it instead, reading "Closes #N" from the pull request's description:
+
+| When | What it does |
+|---|---|
+| A pull request into `dev` opens, is edited, or is marked ready for review (not a draft) | Its open issues in **Todo** or **In Progress** move to **In Review** |
+| It merges | Its open issues get a "Closed by #N" comment and are closed as completed; the **Item closed** workflow moves them to **Done** |
+| It's closed without merging | Nothing changes |
 
 ### Set current sprint action
 
