@@ -1,10 +1,16 @@
+using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+// Every page needs a signed-in user. Signed-out visitors are sent to Log in, then back to the
+// page they asked for. Pages marked [AllowAnonymous] are open to everyone: Identity's Log in,
+// Register, and Log out pages, and the Privacy and error pages (HomeController).
+// (A filter, rather than an authorization fallback policy, so static files like CSS stay
+// public and the Log in page is styled.)
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AuthorizeFilter()));
 builder.Services.AddRouting(options => options.LowercaseUrls = true);
 
 // SQL Server connection string comes from appsettings.json, overridden locally by appsettings.Development.json.
@@ -80,6 +86,23 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Identity's pages refuse to redirect to another site after logging in (so a link can't send
+// people elsewhere), but they refuse by throwing an error. Drop any ReturnUrl that isn't a
+// page on this site first, so Log in just goes to My Outlines instead.
+app.Use(async (context, next) =>
+{
+    var query = context.Request.Query;
+    if (context.Request.Path.StartsWithSegments("/Identity")
+        && query.TryGetValue("ReturnUrl", out var returnUrl)   // the key ignores case
+        && !IsLocalUrl(returnUrl.ToString()))
+    {
+        context.Request.QueryString = QueryString.Create(query
+            .Where(pair => !pair.Key.Equals("ReturnUrl", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(pair => pair.Value.Select(value => new KeyValuePair<string, string?>(pair.Key, value))));
+    }
+    await next();
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -117,3 +140,15 @@ app.MapRazorPages()
     .WithStaticAssets();
 
 app.Run();
+
+// The same rule ASP.NET Core uses for "local" URLs: a path on this site ("/resources" or
+// "~/resources"), but not "//other.site" or "/\other.site" (or "~//" and "~/\"), which
+// browsers treat as another site.
+static bool IsLocalUrl(string url)
+{
+    if (string.IsNullOrEmpty(url)) return false;
+    if (url[0] == '/') return url.Length == 1 || (url[1] != '/' && url[1] != '\\');
+    if (url.Length > 1 && url[0] == '~' && url[1] == '/')
+        return url.Length == 2 || (url[2] != '/' && url[2] != '\\');
+    return false;
+}

@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ResearchOutlineBuilder.Models;
 
 namespace ResearchOutlineBuilder.Controllers;
 
+// The Privacy and error pages are open to everyone, signed in or not
+// (every other page needs sign-in; see Program.cs).
+[AllowAnonymous]
 public class HomeController : Controller
 {
     public IActionResult Privacy()
