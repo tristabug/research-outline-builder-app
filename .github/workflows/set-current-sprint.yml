@@ -9,9 +9,11 @@ name: Set current sprint
 
 on:
   # sweep the board: cards in In Progress or In Review with no Sprint
-  # (every 5 minutes is GitHub's shortest schedule, and runs can start late)
+  # every 15 minutes, at :07, :22, :37, and :52. GitHub delays or drops very frequent
+  # schedules and ones on the quarter hour, when it's busiest. Schedules only run
+  # from the default branch (main).
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "7-59/15 * * * *"
   # a pull request that closes an issue: set that issue's Sprint right away
   pull_request:
     types: [opened, reopened, edited, ready_for_review]

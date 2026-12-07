@@ -71,7 +71,7 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## The steps for one issue
 
-1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within a few minutes. Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within about 15 minutes (right away once its pull request opens). Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
 3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
@@ -194,10 +194,10 @@ The project's built-in workflows can't set the Sprint field, so a GitHub Action 
 
 | When | What it does |
 |---|---|
-| Every 5 minutes | Cards in **In Progress** or **In Review** with no Sprint get the current sprint. Dragging a card to In Progress is enough; it can take a few minutes, or longer when GitHub is busy. |
+| Every 15 minutes | Cards in **In Progress** or **In Review** with no Sprint get the current sprint. Dragging a card to In Progress is enough; it can take up to 15 minutes, or longer when GitHub is busy. Schedules run from `main`, so a change to this one takes effect only when it's released. |
 | A pull request opens, or its description is edited | The issues it closes ("Closes #N") get the current sprint right away, if they have none. |
 | An issue is closed as completed | It gets the current sprint if it has none. Issues closed as not planned are left alone. |
-| By hand | **Actions → Set current sprint → Run workflow** runs the same check as the 5-minute sweep. Tick **dry run** to only see what it would change. |
+| By hand | **Actions → Set current sprint → Run workflow** runs the same check as the 15-minute sweep. Tick **dry run** to only see what it would change. |
 
 It's set up in the repo's **Settings → Secrets and variables → Actions**:
 
