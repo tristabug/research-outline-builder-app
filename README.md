@@ -373,17 +373,21 @@ From the repo root:
 dotnet test
 ```
 
-The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in a few seconds.
+The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in about 20 seconds.
+
+Most tests call a controller directly, as a signed-in user. Rules that live outside the controllers (the sign-in requirement, and the first account taking over data) are tested through **the whole app running in memory** (`TestApp`, ASP.NET Core's `WebApplicationFactory`), with the same middleware, routing, and pages, on the test's SQLite database.
 
 One difference from SQL Server to keep in mind when writing tests: SQLite's text search (`Contains`) matches upper and lower case exactly, while SQL Server ignores case. Tests that search use the same case as the data.
 
 What they cover so far:
 - the sample data a new database starts with
 - the account rules: password length, uppercase, lowercase, and number; one account per email, whatever its case
-- the test helpers: two separate accounts, each owning its own outline, section, and resource
-- My Outlines lists outlines, newest first, for a signed-in user
+- the test helpers: two separate accounts, each owning its own outline, section, resource, and link between them
+- **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
+- **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
+- **signed out**: 15 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
-- the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing
+- the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing; and through the whole app, registering the first account and loading a page gives it the sample data
 
 ### Backing Up the Database
 
@@ -427,8 +431,9 @@ src/ResearchOutlineBuilder/
   Migrations/            EF Core migrations
   Views/                 Razor views for each controller
 tests/ResearchOutlineBuilder.Tests/
-  Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data)
-                         and SignedInAs (makes a controller act for a signed-in user)
+  Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data,
+                         and a snapshot of all the data), SignedInAs and WithForm (make a controller act for a
+                         signed-in user posting a form), and TestApp (the whole app in memory on that database)
   *Tests.cs              the tests, one file per area
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed

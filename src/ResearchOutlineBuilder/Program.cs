@@ -158,3 +158,6 @@ static bool IsLocalUrl(string url)
         return url.Length == 2 || (url[2] != '/' && url[2] != '\\');
     return false;
 }
+
+// lets the tests start the whole app (WebApplicationFactory<Program>)
+public partial class Program { }

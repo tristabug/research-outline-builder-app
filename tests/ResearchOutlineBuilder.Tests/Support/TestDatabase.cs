@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,9 @@ public sealed class TestDatabase : IDisposable
         context.Database.EnsureCreated();
     }
 
+    // The open connection, so the whole app can run on this database (TestApp).
+    public SqliteConnection Connection => connection;
+
     // A new context on this database. Use a separate one to check what was saved,
     // so the check reads from the database rather than from a context's memory.
     public ResearchOutlineContext CreateContext() =>
@@ -72,7 +76,8 @@ public sealed class TestDatabase : IDisposable
         return user;
     }
 
-    // Two accounts, each owning one outline (with one section) and one resource,
+    // Two accounts, each owning one outline (with one section), one resource, and a link
+    // between them (the resource added to the section),
     // for tests that check users can't see or change each other's data.
     public async Task<(UserData Alice, UserData Bob)> CreateTwoUsersAsync() =>
         (await CreateUserWithDataAsync("alice@example.com", "Alice"),
@@ -90,7 +95,35 @@ public sealed class TestDatabase : IDisposable
         context.Resources.Add(resource);
         await context.SaveChangesAsync();
 
-        return new UserData(user, outline.OutlineId, outline.Sections.Single().SectionId, resource.ResourceId);
+        var link = new SectionResource
+        {
+            SectionId = outline.Sections.Single().SectionId,
+            ResourceId = resource.ResourceId,
+            Notes = $"How {name} will use it",
+        };
+        context.SectionResources.Add(link);
+        await context.SaveChangesAsync();
+
+        return new UserData(user, outline.OutlineId, link.SectionId, resource.ResourceId, link.SectionResourceId);
+    }
+
+    // Every row of the app's data (outlines, sections, links, resources), for checking that
+    // something changed nothing: take one before and one after, and compare.
+    public async Task<string> SnapshotAsync()
+    {
+        using var context = CreateContext();
+        var data = new
+        {
+            Outlines = await context.Outlines.AsNoTracking().OrderBy(o => o.OutlineId)
+                .Select(o => new { o.OutlineId, o.Title, o.Description, o.DateModified, o.UserId }).ToListAsync(),
+            Sections = await context.Sections.AsNoTracking().OrderBy(s => s.SectionId)
+                .Select(s => new { s.SectionId, s.OutlineId, s.Name, s.Notes, s.Position }).ToListAsync(),
+            Links = await context.SectionResources.AsNoTracking().OrderBy(sr => sr.SectionResourceId)
+                .Select(sr => new { sr.SectionResourceId, sr.SectionId, sr.ResourceId, sr.Notes }).ToListAsync(),
+            Resources = await context.Resources.AsNoTracking().OrderBy(r => r.ResourceId)
+                .Select(r => new { r.ResourceId, r.Title, r.Description, r.IsArchived, r.DateArchived, r.UserId }).ToListAsync(),
+        };
+        return JsonSerializer.Serialize(data);
     }
 
     public void Dispose()
@@ -101,4 +134,4 @@ public sealed class TestDatabase : IDisposable
 }
 
 // An account and the IDs of the records made for it.
-public record UserData(ApplicationUser User, int OutlineId, int SectionId, int ResourceId);
+public record UserData(ApplicationUser User, int OutlineId, int SectionId, int ResourceId, int LinkId);
