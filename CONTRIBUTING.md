@@ -73,7 +73,7 @@ When the current version ships (or is close to shipping), plan the next one:
 
 1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within about 15 minutes (right away once its pull request opens). Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
-3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The pull request is linked to the issue's **Development** section and the issue moves to **In Review** (the [Dev branch issues](#dev-branch-issues-action) action does both). If the link is missing (for example, "Closes #N" was left out), add "Closes #N" to the description, or link it by hand: on the issue, click the gear next to **Development** and select the pull request.
+3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The pull request is linked to the issue's **Development** section and the issue moves to **In Review** (the [Dev branch issues](#dev-branch-issues-action) action does both). If the link is missing (for example, "Closes #N" was left out), add "Closes #N" to the description, or link it by hand: on the issue, click the gear next to **Development** and select the pull request. Linking a pull request to an issue that's **already closed** moves it back to In Review (the project's **Pull request linked to issue** workflow does that even for closed issues), so set its Status back to Done afterward. The action never links to closed issues or from merged pull requests, for that reason.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
 
 ### Issue templates and labels
@@ -180,7 +180,7 @@ GitHub only links a pull request to the issues it closes ("Closes #N") when the 
 
 | When | What it does |
 |---|---|
-| A pull request into `dev` opens, is edited, or is marked ready for review | It's linked to each issue it closes, so it shows in the issue's **Development** section and the card's **Linked pull requests** (drafts too). Unless it's a draft, its open issues in **Todo** or **In Progress** move to **In Review** |
+| A pull request into `dev` opens, is edited, or is marked ready for review | While the pull request is open, it's linked to each **open** issue it closes, so it shows in the issue's **Development** section and the card's **Linked pull requests** (drafts too). Unless it's a draft, its open issues in **Todo** or **In Progress** move to **In Review** |
 | It merges | Its open issues get a "Closed by #N" comment and are closed as completed; the **Item closed** workflow moves them to **Done** |
 | It's closed without merging | Nothing changes |
 
