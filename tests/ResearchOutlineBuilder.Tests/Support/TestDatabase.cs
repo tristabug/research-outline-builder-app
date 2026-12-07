@@ -61,7 +61,18 @@ public sealed class TestDatabase : IDisposable
         return await context.Users.SingleAsync(u => u.Email == email);
     }
 
-    // Two accounts, each with one outline (with one section) and one resource of their own,
+    // An account with a set registration time, for tests about which account is first.
+    public async Task<ApplicationUser> CreateUserAsync(string email, DateTime dateCreated)
+    {
+        var user = await CreateUserAsync(email);
+        using var context = CreateContext();
+        await context.Users.Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.DateCreated, dateCreated));
+        user.DateCreated = dateCreated;
+        return user;
+    }
+
+    // Two accounts, each owning one outline (with one section) and one resource,
     // for tests that check users can't see or change each other's data.
     public async Task<(UserData Alice, UserData Bob)> CreateTwoUsersAsync() =>
         (await CreateUserWithDataAsync("alice@example.com", "Alice"),
@@ -72,10 +83,9 @@ public sealed class TestDatabase : IDisposable
         var user = await CreateUserAsync(email);
 
         using var context = CreateContext();
-        // TODO(#37): set each record's owner to this user once Outline and Resource have a UserId
-        var outline = new Outline { Title = $"{name}'s outline" };
+        var outline = new Outline { Title = $"{name}'s outline", UserId = user.Id };
         outline.Sections.Add(new Section { Name = $"{name}'s section", Position = 1 });
-        var resource = new Placeholder { Title = $"{name}'s resource", Description = $"A resource for {name}" };
+        var resource = new Placeholder { Title = $"{name}'s resource", Description = $"A resource for {name}", UserId = user.Id };
         context.Outlines.Add(outline);
         context.Resources.Add(resource);
         await context.SaveChangesAsync();

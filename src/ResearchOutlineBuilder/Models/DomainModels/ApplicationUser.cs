@@ -6,5 +6,9 @@ namespace ResearchOutlineBuilder.Models
     // The app's own fields go here (for example the date the account was created).
     public class ApplicationUser : IdentityUser
     {
+        // when the account was registered; the oldest account on a database is its first
+        // account, which takes ownership of outlines and resources with no owner
+        // (see OwnerlessDataClaim)
+        public DateTime DateCreated { get; set; } = DateTime.Now;
     }
 }

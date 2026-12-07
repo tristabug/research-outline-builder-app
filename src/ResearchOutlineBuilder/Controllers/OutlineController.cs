@@ -58,7 +58,9 @@ namespace ResearchOutlineBuilder.Controllers
                 Title = outline.Title,
                 Description = outline.Description,
                 DateCreated = DateTime.Now,
-                DateModified = DateTime.Now
+                DateModified = DateTime.Now,
+                // the signed-in user owns it
+                UserId = User.GetUserId()
             };
             context.Outlines.Add(newOutline);
             context.SaveChanges();

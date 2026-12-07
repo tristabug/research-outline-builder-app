@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;    // for ValidateNever
 
 namespace ResearchOutlineBuilder.Models
 {
@@ -26,7 +27,14 @@ namespace ResearchOutlineBuilder.Models
         // set when archived, cleared when restored
         public DateTime? DateArchived { get; set; }
 
-        // navigation property
+        // the account that owns this resource; set by the app, never by a posted form.
+        // Empty only for resources from before accounts (sample data, or a database made
+        // before v1.1) until the first account claims them (see OwnerlessDataClaim).
+        public string? UserId { get; set; }
+
+        // navigation properties
+        [ValidateNever]
+        public ApplicationUser? User { get; set; }
         public ICollection<SectionResource> SectionResources { get; set; } = new List<SectionResource>();
 
         // display helpers (read-only, not stored in the database)

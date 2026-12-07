@@ -36,6 +36,10 @@ builder.Services
     .AddEntityFrameworkStores<ResearchOutlineContext>();
 builder.Services.AddRazorPages();
 
+// gives outlines and resources with no owner to the first account (see OwnerlessDataClaim)
+builder.Services.AddSingleton<OwnerlessDataClaim.Status>();
+builder.Services.AddScoped<OwnerlessDataClaim>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -93,6 +97,19 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthentication();
+
+// on a signed-in request, if any outlines or resources have no owner and this is the first
+// account, it takes them over (see Models/DataLayer/OwnerlessDataClaim.cs)
+app.Use(async (context, next) =>
+{
+    if (context.User.GetUserId() is string userId)
+    {
+        await context.RequestServices.GetRequiredService<OwnerlessDataClaim>()
+            .ClaimIfFirstAccountAsync(userId);
+    }
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapStaticAssets();

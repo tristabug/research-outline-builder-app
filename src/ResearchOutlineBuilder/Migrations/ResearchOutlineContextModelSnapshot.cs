@@ -171,6 +171,9 @@ namespace ResearchOutlineBuilder.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("DateCreated")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -246,7 +249,12 @@ namespace ResearchOutlineBuilder.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("OutlineId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Outlines");
 
@@ -300,7 +308,12 @@ namespace ResearchOutlineBuilder.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("ResourceId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Resources");
 
@@ -724,6 +737,26 @@ namespace ResearchOutlineBuilder.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.Outline", b =>
+                {
+                    b.HasOne("ResearchOutlineBuilder.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.Resource", b =>
+                {
+                    b.HasOne("ResearchOutlineBuilder.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("ResearchOutlineBuilder.Models.Section", b =>
