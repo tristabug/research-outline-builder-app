@@ -20,6 +20,8 @@ namespace ResearchOutlineBuilder.Controllers
             nameof(Resource.IsArchived),
             nameof(Resource.DateCreated),
             nameof(Resource.DateArchived),
+            nameof(Resource.UserId),
+            nameof(Resource.User),
             nameof(Resource.SectionResources)
         };
 
@@ -77,6 +79,8 @@ namespace ResearchOutlineBuilder.Controllers
             }
 
             resource.DateCreated = DateTime.Now;
+            // the signed-in user owns it
+            resource.UserId = User.GetUserId();
             context.Resources.Add(resource);
             context.SaveChanges();
 

@@ -7,7 +7,7 @@ namespace ResearchOutlineBuilder.Tests;
 public class TestDatabaseTests
 {
     [Fact]
-    public async Task Two_users_each_get_their_own_account_and_records()
+    public async Task Two_users_each_get_their_own_account_and_own_their_records()
     {
         using var db = new TestDatabase();
 
@@ -23,6 +23,10 @@ public class TestDatabaseTests
         Assert.Equal("Alice's outline", aliceOutline.Title);
         Assert.Equal(alice.SectionId, Assert.Single(aliceOutline.Sections).SectionId);
         Assert.Equal("Bob's resource", (await context.Resources.FindAsync(bob.ResourceId))!.Title);
+
+        // each owns their own records
+        Assert.Equal(alice.User.Id, aliceOutline.UserId);
+        Assert.Equal(bob.User.Id, (await context.Resources.FindAsync(bob.ResourceId))!.UserId);
     }
 
     [Fact]

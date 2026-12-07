@@ -21,10 +21,11 @@ Researchers collect sources way before they start writing, and it's easy to lose
 
 ## Data Model
 
-Three main pieces:
+The main pieces:
 
 - **Outline** – the paper itself
 - **Section** – ordered pieces of the outline, each with the resources attached to it
+- **Account** – a person who uses the app; each outline and each resource belongs to one account
 - **Resource** – a source in the Resource Library, with a type field (journal article, news article, media, or placeholder), since each type needs different info attached (author/year/DOI for a journal article vs. a short note for a placeholder). A resource can be attached to many sections.
 
 Resources also keep a change log. The full tables and rules are in [Pages & Data](#pages--data) below.
@@ -138,6 +139,7 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 | Description | string | optional |
 | DateCreated | DateTime | set automatically |
 | DateModified | DateTime | updated whenever anything in the outline changes |
+| UserId | string? | the account that owns it (foreign key to AspNetUsers); set to the signed-in user when created, never from a form. Empty only for records from before accounts, until the first account claims them |
 
 **Section**
 | Field | Type | Rules |
@@ -158,6 +160,7 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 | IsArchived | bool | defaults to false; archived resources can't be added to sections until restored |
 | DateCreated | DateTime | set automatically |
 | DateArchived | DateTime? | set when the resource is archived, cleared when it's restored |
+| UserId | string? | the account that owns it (foreign key to AspNetUsers); set to the signed-in user when created, never from a form. Empty only for records from before accounts, until the first account claims them |
 
 **Extra fields for each resource type**
 | Type | Fields |
@@ -225,7 +228,11 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Archived resources are left out of the list on the Add Resource to Section page.
 - Restoring a resource sets IsArchived back to false and clears DateArchived. It can then be added to sections again, and its existing links are unchanged.
 
-**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`. Passwords are stored only as hashes.
+**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes.
+
+**Owners:** every outline and every resource belongs to one account (UserId). Sections and section-resource links don't need their own: they belong to an outline. Accounts can't be deleted while they own records.
+
+**The first account takes over data with no owner.** Records from before accounts existed (the sample data, or a database made before v1.1) have no owner. The first account on the database (the oldest DateCreated; if two match, the lower Id) takes them over the next time it's seen signed in, whether it just registered, logged in, or was already signed in. Accounts that existed before owners were added get the time of that migration as their DateCreated. Once nothing is ownerless, the app stops checking until it restarts.
 
 **Storage plan:** all four resource types go in one Resources table, with a column that records each row's type. Entity Framework Core supports this directly (it's called table-per-hierarchy). The SectionResource table connects sections and resources, and an outline can be loaded with all its sections and their resources in one query.
 
@@ -330,7 +337,7 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and
    dotnet run
    ```
 
-5. The first time, choose **Register** in the navbar and create an account.
+5. The first time, choose **Register** in the navbar and create an account. The first account on the database takes over the sample data (and anything made before accounts existed), so register your own account first.
 
 After restarting your computer, start Docker Desktop and then the container (`docker start research-outline-sql`) before running the app.
 
@@ -352,7 +359,7 @@ On Windows the app uses SQL Server LocalDB, so there's no Docker and no settings
 
 3. Run the app with `dotnet run`, or open `ResearchOutlineBuilder.slnx` in Visual Studio and press **F5**.
 
-4. The first time, choose **Register** in the navbar and create an account.
+4. The first time, choose **Register** in the navbar and create an account. The first account on the database takes over the sample data (and anything made before accounts existed), so register your own account first.
 
 Docker also works on Windows: follow the macOS / Linux steps in PowerShell, but put the `docker run` command on one line or end its first line with a backtick (`` ` ``) instead of `\`.
 
@@ -371,8 +378,10 @@ One difference from SQL Server to keep in mind when writing tests: SQLite's text
 What they cover so far:
 - the sample data a new database starts with
 - the account rules: password length, uppercase, lowercase, and number; one account per email, whatever its case
-- the test helpers: two separate accounts, each with its own outline, section, and resource
+- the test helpers: two separate accounts, each owning its own outline, section, and resource
 - My Outlines lists outlines, newest first, for a signed-in user
+- owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
+- the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing
 
 ### Backing Up the Database
 
@@ -395,7 +404,7 @@ Each backup replaces the last one. To restore it, stop the app, then run the sam
 
 ### Starting Over
 
-To reset the database to the sample data, run these from `src/ResearchOutlineBuilder`. This also deletes every account, so you'll register again afterward:
+To reset the database to the sample data, stop the app, then run these from `src/ResearchOutlineBuilder`. This also deletes every account, so you'll register again afterward (the first account takes over the sample data again):
 
 ```bash
 dotnet ef database drop -f

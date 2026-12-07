@@ -7,6 +7,14 @@ namespace ResearchOutlineBuilder.Models
     {
         public void Configure(EntityTypeBuilder<Outline> entity)
         {
+            // each outline belongs to one account. Accounts are never deleted (the app has no
+            // way to), so deleting one is blocked rather than deleting its outlines.
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.UserId);
+
             // seed initial data (sample data for the prototype)
             entity.HasData(
                 new Outline
