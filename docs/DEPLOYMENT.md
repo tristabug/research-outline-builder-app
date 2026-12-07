@@ -27,10 +27,9 @@ The real resource names (resource group, web app, SQL server, database) aren't k
    export SQL_DB="<database name>"
    ```
 
-Each time you deploy, paste that block into the terminal first. Every command below uses those variables.
+Each time you deploy, paste that block into the terminal first. Every command below uses those variables. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
 ## Deploy a new version
-
 Deploy after a pull request merges into `main`.
 
 **1. Get the latest `main`.**
