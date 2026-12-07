@@ -126,7 +126,7 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 
 ## How I tested
 - [x] `dotnet build`: 0 errors, 0 warnings
-- [x] `dotnet test`: all pass (once the test project exists)
+- [x] `dotnet test`: all pass
 - [x] Each manual check, with what happened
 - [x] Docs updated: which files and sections (or "none needed")
 

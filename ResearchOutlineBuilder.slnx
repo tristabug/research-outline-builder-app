@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ResearchOutlineBuilder/ResearchOutlineBuilder.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ResearchOutlineBuilder.Tests/ResearchOutlineBuilder.Tests.csproj" />
+  </Folder>
 </Solution>
