@@ -12,6 +12,9 @@ namespace ResearchOutlineBuilder.Controllers
 
         public SectionResourceController(ResearchOutlineContext ctx) => context = ctx;
 
+        // the signed-in user; every query below only sees their records (OwnedBy)
+        private string? UserId => User.GetUserId();
+
         // Add Resource to Section. resourceId pre-selects a resource, e.g. one
         // just created with "Create New Resource".
         [HttpGet]
@@ -29,7 +32,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Add(int sectionId, AddResourceViewModel input)
         {
-            var section = context.Sections
+            var section = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .FirstOrDefault(s => s.SectionId == sectionId);
             if (section == null) return NotFound();
@@ -42,7 +45,8 @@ namespace ResearchOutlineBuilder.Controllers
             }
             else
             {
-                resource = context.Resources.Find(input.ResourceId.Value);
+                // only your own resources: someone else's is treated as not existing
+                resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == input.ResourceId.Value);
                 if (resource == null)
                     ModelState.AddModelError(nameof(input.ResourceId), "That resource no longer exists.");
                 else if (resource.IsArchived)
@@ -120,14 +124,14 @@ namespace ResearchOutlineBuilder.Controllers
         // not already in this section, narrowed by the type filter and title search
         private AddResourceViewModel? BuildAddModel(int sectionId, ResourceType? type, string? search)
         {
-            var section = context.Sections
+            var section = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .AsNoTracking()
                 .FirstOrDefault(s => s.SectionId == sectionId);
             if (section == null) return null;
 
             search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
-            var query = context.Resources.AsNoTracking()
+            var query = context.Resources.OwnedBy(UserId).AsNoTracking()
                 .Where(r => !r.IsArchived)
                 .Where(r => !r.SectionResources.Any(sr => sr.SectionId == sectionId));
             if (type.HasValue)
@@ -145,7 +149,7 @@ namespace ResearchOutlineBuilder.Controllers
         }
 
         private SectionResource? GetLink(int id) =>
-            context.SectionResources
+            context.SectionResources.OwnedBy(UserId)
                 .Include(sr => sr.Resource)
                 .Include(sr => sr.Section)
                     .ThenInclude(s => s.Outline)

@@ -11,10 +11,13 @@ namespace ResearchOutlineBuilder.Controllers
 
         public SectionController(ResearchOutlineContext ctx) => context = ctx;
 
+        // the signed-in user; every query below only sees their records (OwnedBy)
+        private string? UserId => User.GetUserId();
+
         [HttpGet]
         public IActionResult Add(int outlineId)
         {
-            var outline = context.Outlines.Find(outlineId);
+            var outline = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == outlineId);
             if (outline == null) return NotFound();
 
             ViewBag.Action = "Add";
@@ -26,7 +29,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Add(Section section)
         {
-            var outline = context.Outlines.Find(section.OutlineId);
+            var outline = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == section.OutlineId);
             if (outline == null) return NotFound();
 
             if (!ModelState.IsValid)
@@ -59,7 +62,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Edit(int id)
         {
-            var section = context.Sections
+            var section = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .FirstOrDefault(s => s.SectionId == id);
             if (section == null) return NotFound();
@@ -73,7 +76,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Edit(Section section)
         {
-            var existing = context.Sections
+            var existing = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .FirstOrDefault(s => s.SectionId == section.SectionId);
             if (existing == null) return NotFound();
@@ -99,7 +102,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Delete(int id)
         {
-            var section = context.Sections
+            var section = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .Include(s => s.SectionResources)
                 .AsNoTracking()
@@ -115,7 +118,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Delete(Section section)
         {
-            var existing = context.Sections
+            var existing = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                     .ThenInclude(o => o.Sections)
                 .FirstOrDefault(s => s.SectionId == section.SectionId);
@@ -151,7 +154,7 @@ namespace ResearchOutlineBuilder.Controllers
         // swap a section's position with the section just above or below it
         private IActionResult Move(int id, bool up)
         {
-            var section = context.Sections
+            var section = context.Sections.OwnedBy(UserId)
                 .Include(s => s.Outline)
                 .FirstOrDefault(s => s.SectionId == id);
             if (section == null) return NotFound();
