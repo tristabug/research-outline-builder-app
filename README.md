@@ -1,6 +1,8 @@
 # Research Outline Builder
 A tool for researchers to plan papers before writing, build a reorder-able outline and attach sources to each section as you find them.
 
+**Deploying the hosted app?** See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## The Problem
 
 Researchers collect sources way before they start writing, and it's easy to lose track of which source goes where, especially since the structure of the paper is usually still changing at that point. Sources live in one tool, the outline lives in your head or a doc somewhere, and the draft lives somewhere else entirely, with nothing tying them together.
