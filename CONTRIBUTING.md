@@ -25,7 +25,7 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 
 The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
 
-"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. The one difference from pull requests into `main`: the issue's card doesn't list the pull request under **Linked pull requests**.
+"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action, which moves the issue to In Review and closes it on merge. What it can't do is **link** the pull request to the issue: GitHub only does that for pull requests into the default branch, and offers no way for an action to do it. Link it by hand instead (step 3 of [the steps for one issue](#the-steps-for-one-issue)), so the pull request shows at the top of the issue, in its **Development** section, and in the card's **Linked pull requests**. Creating the branch from the issue (**Development → Create a branch**, or `gh issue develop`) doesn't help: it links only the branch, not the pull request.
 
 ## How the work is organized
 
@@ -73,7 +73,7 @@ When the current version ships (or is close to shipping), plan the next one:
 
 1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within about 15 minutes (right away once its pull request opens). Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
-3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
+3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**. Then, on the issue, click the gear next to **Development**, choose this repository, and select the pull request, so it's linked to the issue (GitHub doesn't link pull requests into `dev` on its own; see [Branches](#branches-main-and-dev)). This can only be done on GitHub's website.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
 
 ### Issue templates and labels
