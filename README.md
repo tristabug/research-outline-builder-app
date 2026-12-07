@@ -45,7 +45,7 @@ Zotero and Mendeley manage sources but aren't built around an outline. Scrivener
 
 ## Pages & Data
 
-This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version was a single-user app with no login; v1.1 adds accounts (see Register and Log in below).
+This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. Everyone has their own account and sees only their own outlines and resources (see Register and Log in below). Accounts came in v1.1; the first version had no login.
 
 Each account has its own outlines and its own **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of your outlines. Resources are never deleted (except when you delete your whole account). Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
 
@@ -253,11 +253,10 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 ### Not in the first version
 - Mendeley import and Word export (stretch goals, listed under Planned Integrations above)
 - Drag-and-drop reordering (arrow buttons come first)
-- User accounts and login
 
 ## Wireframes and Screenshots
 
-Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data). The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
+Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data), then a screenshot of the Log in page. The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
 
 ### Outline View
 
@@ -295,14 +294,22 @@ Every resource in one place, with separate active and archived views. Resources 
 
 ![Resource Library in the prototype](docs/screenshots/resource-library.png)
 
+### Log in
+
+Where a signed-out visitor lands, from any page. New visitors choose **Register** to create an account. There's no wireframe for this page: it's ASP.NET Core Identity's built-in Log in page, changed to use the app's layout and to leave out the options the app doesn't support (like "forgot password").
+
+![Log in page](docs/screenshots/log-in.png)
+
 ## Status
 
-Working prototype. The core outline and resource features from the [Pages & Data](#pages--data) plan are built:
+Working prototype with accounts. These features from the [Pages & Data](#pages--data) plan are built:
 
 - My Outlines, Create / Edit Outline, and the Outline View, with sections that can be added, edited, deleted, and moved up or down
 - The Resource Library with all four resource types: create (choose the type, then fill in its fields), edit, archive, and restore
 - Add Resource to Section, including creating a new resource and coming back with it selected
 - Validation for required fields, years, DOIs, and URLs, and sample data to try everything out
+- Accounts (v1.1): Register, Log in, Log out, change your password, and delete your account. Every page except Log in, Register, and Privacy needs you to be signed in, and everyone sees and changes only their own outlines and resources.
+- Automated tests for the access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
 
 Not built yet: the Resource Details page and the resource change log. See the [Backlog](#backlog).
 
