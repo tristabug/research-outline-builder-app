@@ -65,6 +65,7 @@ One or two sentences on what this issue delivers.
 
 ## Tasks
 - [ ] Each piece of work, small enough to tick off
+- [ ] Docs: which doc and section to create or update, and what changes
 
 ## Notes            (optional)
 Risks, decisions, or things to watch for.
@@ -74,6 +75,8 @@ Risks, decisions, or things to watch for.
 ```
 
 Never write the sprint in an issue's description. The issue's **Sprint** field on the project is the only record of its sprint, so moving an issue to another sprint, or back to the Backlog, never leaves its description out of date.
+
+Every issue has a **Docs** task. Documentation is updated in the same pull request as the change it describes, so the docs always match what the app does: the README for pages, data, setup, and tests; `docs/DEPLOYMENT.md` for hosting and deploys; this file for how work is done. If a change needs no doc update, the task says so ("Docs: none needed") rather than being left out. Details that shouldn't be public, such as real Azure resource names or account emails, still get written down, but in a local file ending in `.local.md` (for example `docs/DEPLOYMENT.local.md`). Those files are in `.gitignore` and never committed.
 
 ### Pull request format
 
@@ -85,6 +88,7 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 - [x] `dotnet build`: 0 errors, 0 warnings
 - [x] `dotnet test`: all pass (once the test project exists)
 - [x] Each manual check, with what happened
+- [x] Docs updated: which files and sections (or "none needed")
 
 Closes #N
 ```
