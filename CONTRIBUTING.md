@@ -49,13 +49,13 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## Each sprint
 
-1. **Sprint planning.** Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
+1. **Sprint planning.** Set the `CURRENT_SPRINT` repo variable to the new sprint's name, for example `Sprint 2` (repo **Settings → Secrets and variables → Actions → Variables**), so the [Set current sprint](#set-current-sprint-action) action uses it. Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
 2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue). When a decision is made or changed while building, such as a different design or a dropped task, add it to the epic's **Decisions log** and update its Design or Plan to match.
 3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
 
 ## The steps for one issue
 
-1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), set it to the current sprint. Then create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within a few minutes. Then create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
 3. **Open a pull request.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `main`. "Closes #N" closes the issue, which moves it to **Done**.
@@ -135,7 +135,7 @@ Work that isn't part of a version's plan (a bug, a docs fix, a chore, a small im
 
 - **Label:** create it from the matching template, which applies its type label.
 - **No epic, no milestone,** unless it's specific to a version's work (then make it a sub-issue of that version's epic) or has to ship with a particular version (for example, a bug that blocks its release). Milestones stay a measure of one version's feature.
-- **Sprint:** none until it's started, so it waits in the Backlog view under **No milestone**. When you start it, set the Sprint to the current sprint, so the sprint records everything done in it. A bug that blocks the current sprint can be added to that sprint right away.
+- **Sprint:** none until it's started, so it waits in the Backlog view under **No milestone**. When you start it (move it to In Progress, or open its pull request), the [Set current sprint](#set-current-sprint-action) action gives it the current sprint, so the sprint records everything done in it. A bug that blocks the current sprint can be added to that sprint right away.
 - **Releases:** it still ships in the next release. **Generate release notes** on the GitHub Release lists every merged pull request, including these.
 
 To drop an idea, close its issue with **Close as not planned**.
@@ -153,4 +153,20 @@ The project's built-in workflows (project menu **⋯ → Workflows**) keep the b
 | Item closed | Sets Status to **Done** |
 | Pull request merged | Sets Status to **Done** |
 
-**Auto-close issue** is off: moving a card to Done doesn't close its issue. Issues close when their pull request merges, or by closing them directly. Moving an issue to **In Progress** is done by hand when its branch is created. Sprint and milestone are never set automatically.
+**Auto-close issue** is off: moving a card to Done doesn't close its issue. Issues close when their pull request merges, or by closing them directly. Moving an issue to **In Progress** is done by hand when its branch is created. Milestones are never set automatically. Sprints are set only by the action below, and only on issues that don't have one.
+
+### Set current sprint action
+
+The project's built-in workflows can't set the Sprint field, so a GitHub Action ([`.github/workflows/set-current-sprint.yml`](.github/workflows/set-current-sprint.yml)) does it. It gives an issue the current sprint when work on it starts and it has no Sprint yet. It never changes a Sprint that's already set, and never changes Status.
+
+| When | What it does |
+|---|---|
+| Every 5 minutes | Cards in **In Progress** or **In Review** with no Sprint get the current sprint. Dragging a card to In Progress is enough; it can take a few minutes, or longer when GitHub is busy. |
+| A pull request opens, or its description is edited | The issues it closes ("Closes #N") get the current sprint right away, if they have none. |
+| An issue is closed as completed | It gets the current sprint if it has none. Issues closed as not planned are left alone. |
+| By hand | **Actions → Set current sprint → Run workflow** runs the same check as the 5-minute sweep. Tick **dry run** to only see what it would change. |
+
+It's set up in the repo's **Settings → Secrets and variables → Actions**:
+
+- **`CURRENT_SPRINT`** (variable): the current sprint's name, exactly as it appears in the Sprint field, for example `Sprint 1`. Update it at each sprint planning.
+- **`PROJECT_TOKEN`** (secret): a classic personal access token with only the `project` scope. The workflow's built-in token can't edit a project owned by a personal account. If the token expires, the action's runs fail with a message saying so: create a new one and replace the secret.
