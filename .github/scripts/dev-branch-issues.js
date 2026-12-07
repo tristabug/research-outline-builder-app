@@ -4,6 +4,9 @@
 // don't happen for these. Run by .github/workflows/dev-branch-issues.yml through
 // actions/github-script, which passes in github, context, and core.
 //
+//   linkToIssues  pull request opened or edited (drafts too): it's linked to each issue
+//                 it closes, so it shows in the issue's Development section and on its
+//                 board card, the same as linking it by hand
 //   markInReview  pull request opened or edited (not a draft): its open issues
 //                 move to In Review, if they're in Todo or In Progress
 //   closeIssues   pull request merged: its open issues are closed as completed,
@@ -90,6 +93,57 @@ async function markInReview({ github, context, core }) {
   }
 }
 
+// needs a token that can edit issues (the workflow's GITHUB_TOKEN)
+async function linkToIssues({ github, context, core }) {
+  const pr = context.payload.pull_request;
+  const numbers = closingRefs(pr.body);
+  if (numbers.length === 0) {
+    core.info(`#${pr.number} doesn't say "Closes #N": nothing to link.`);
+    return;
+  }
+  const dryRun = process.env.DRY_RUN === 'true';
+  for (const issueNumber of numbers) {
+    let issue = null;
+    try {
+      const { repository } = await github.graphql(
+        `query($owner: String!, $repo: String!, $number: Int!) {
+          repository(owner: $owner, name: $repo) {
+            issue(number: $number) {
+              id
+              closedByPullRequestsReferences(first: 25, includeClosedPrs: true) { nodes { number } }
+            }
+          }
+        }`,
+        { owner: context.repo.owner, repo: context.repo.repo, number: issueNumber }
+      );
+      issue = repository.issue;
+    } catch (error) {
+      // GitHub answers "not found" with an error, for example when #N is a pull request
+      core.info(`Couldn't read #${issueNumber} as an issue (${error.message.slice(0, 120)}).`);
+    }
+    if (!issue) {
+      core.info(`#${issueNumber} isn't an issue: skipped.`);
+      continue;
+    }
+    if (issue.closedByPullRequestsReferences.nodes.some(p => p.number === pr.number)) {
+      core.info(`#${pr.number} is already linked to #${issueNumber}.`);
+      continue;
+    }
+    if (dryRun) {
+      core.info(`[dry run] would link #${pr.number} to #${issueNumber}`);
+      continue;
+    }
+    // the same link as Development -> Link a pull request on the issue
+    await github.graphql(
+      `mutation($issue: ID!, $pr: ID!) {
+        addCloseIssueReferences(input: { issueId: $issue, pullRequestIds: [$pr] }) { clientMutationId }
+      }`,
+      { issue: issue.id, pr: pr.node_id }
+    );
+    core.info(`Linked #${pr.number} to #${issueNumber}.`);
+  }
+}
+
 // needs a token that can close issues (the workflow's GITHUB_TOKEN)
 async function closeIssues({ github, context, core }) {
   const pr = context.payload.pull_request;
@@ -124,4 +178,4 @@ async function closeIssues({ github, context, core }) {
   }
 }
 
-module.exports = { markInReview, closeIssues };
+module.exports = { linkToIssues, markInReview, closeIssues };
