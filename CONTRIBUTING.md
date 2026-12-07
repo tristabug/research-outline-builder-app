@@ -20,7 +20,7 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 
 - **Each issue:** branch from an up-to-date `dev` (`git checkout dev && git pull`), and open the pull request into `dev` (`gh pr create --base dev`, or choose `dev` as the base branch on GitHub).
 - **A release** merges `dev` into `main` (see [Releasing a version](#releasing-a-version)). That's how work reaches `main`, and only then is it deployed.
-- **An urgent fix to the released version:** branch from `main`, open the pull request into `main` with the **`hotfix`** label, release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
+- **An urgent fix to the released version:** branch from `main`, open the pull request into `main` with the **`hotfix`** label (until the first release, merge it with the [bypass](#main-branch-guard)), release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
 - **Not before 2026-12-13:** `main` is the version submitted for a class until grading ends, so no release or fix goes into `main` before then.
 
 The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
@@ -187,6 +187,17 @@ GitHub only links a pull request to the issues it closes ("Closes #N") when the 
 ### Main branch guard
 
 `main` only takes a release or an urgent fix, so a check ([`.github/workflows/guard-main.yml`](.github/workflows/guard-main.yml)) runs on every pull request into `main`. It passes when the pull request comes from `dev` (a release) or has the `hotfix` label, and fails otherwise, with a message saying to change the base branch to `dev`. Adding or removing the label runs it again. It needs no secrets.
+
+The check is **required**: a pull request into `main` can't be merged until it passes. It's part of the **Protect main** ruleset (repo **Settings → Rules → Rulesets**), which applies to the default branch, `main`:
+
+| Rule | Effect |
+|---|---|
+| Restrict deletions | `main` can't be deleted |
+| Block force pushes | `main`'s history can't be rewritten |
+| Require a pull request before merging | Every change reaches `main` through a pull request; no direct pushes |
+| Require status checks: `release-or-hotfix` | The Main branch guard must pass before merging |
+
+**Bypass:** repository admins (the repo's owner) can bypass the ruleset, but only when merging a pull request: the pull request's merge box shows an option to bypass the rules and merge. Use it only when the check itself is wrong or stuck, for example an urgent fix into `main` before the first release, since `main` doesn't have the check's workflow yet and the check never reports. It can't be used to push to `main` directly.
 
 ### Set current sprint action
 
