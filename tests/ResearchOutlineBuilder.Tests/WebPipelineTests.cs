@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Tests.Support;
 
@@ -15,6 +14,7 @@ public class WebPipelineTests
         "/section/add?outlineId=1", "/section/edit/1", "/section/delete/1",
         "/resources", "/resource/create?type=Placeholder", "/resource/edit/1", "/resource/archive/1",
         "/sections/1/resources/add", "/sectionresource/editnotes/1", "/identity/account/manage",
+        "/identity/account/manage/deleteaccount",
     ];
 
     [Theory]
@@ -84,15 +84,7 @@ public class WebPipelineTests
         using var browser = app.CreateBrowser();
 
         // register through the real page, the way a person would
-        var form = await browser.GetStringAsync("/identity/account/register");
-        var token = Regex.Match(form, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-        var registered = await browser.PostAsync("/identity/account/register", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["Input.Email"] = "first@example.com",
-            ["Input.Password"] = TestDatabase.Password,
-            ["Input.ConfirmPassword"] = TestDatabase.Password,
-            ["__RequestVerificationToken"] = token,
-        }));
+        var registered = await browser.RegisterAsync("first@example.com");
         Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
 
         // the next signed-in page load claims the data, and My Outlines shows it

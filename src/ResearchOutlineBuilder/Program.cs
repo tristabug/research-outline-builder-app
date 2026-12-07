@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;    // SecurityStampValidatorOptions
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Models;
@@ -39,6 +40,14 @@ builder.Services.AddRazorPages();
 // gives outlines and resources with no owner to the first account (see OwnerlessDataClaim)
 builder.Services.AddSingleton<OwnerlessDataClaim.Status>();
 builder.Services.AddScoped<OwnerlessDataClaim>();
+
+// deletes an account and everything it owns (the Delete account page)
+builder.Services.AddScoped<AccountDeletion>();
+
+// Check a sign-in cookie's account on every request, not every 30 minutes (Identity's default),
+// so a deleted account, or one whose password was changed elsewhere, is signed out everywhere
+// at once instead of seeing an empty app until then. It's one small lookup per request.
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 
 var app = builder.Build();
 

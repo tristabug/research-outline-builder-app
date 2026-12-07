@@ -47,7 +47,7 @@ Zotero and Mendeley manage sources but aren't built around an outline. Scrivener
 
 This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version was a single-user app with no login; v1.1 adds accounts (see Register and Log in below).
 
-Each account has its own outlines and its own **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of your outlines. Resources are never deleted. Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
+Each account has its own outlines and its own **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of your outlines. Resources are never deleted (except when you delete your whole account). Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
 
 ### Pages
 
@@ -128,8 +128,13 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 **13. Log in** (`/identity/account/login`)
 - **Inputs:** Email, Password, Remember me
 - **After logging in:** goes back to the page that sent you to Log in, or My Outlines
-- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password). Logging out goes back to Log in.
+- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password, or delete your account). Logging out goes back to Log in.
 - There's no "forgot password" option: the app doesn't send email. Keep your password somewhere safe.
+
+**14. Delete account** (account settings, `/identity/account/manage/deleteaccount`)
+- **Shows:** a warning with how many outlines (and their sections) and resources, including archived ones, will be deleted
+- **Inputs:** your password, to confirm
+- **After deleting:** the account and everything it owns are gone for good, you're signed out (in every browser, not only this one), and you're on Log in with a message saying what was deleted. The wrong password deletes nothing.
 
 ### Data
 
@@ -225,12 +230,13 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Editing a resource updates it everywhere it's used.
 - The change log can only be added to. Its rows (including field and usage rows) can't be edited or deleted. Deleting an outline or section only clears the OutlineId or SectionId on its usage rows; the copied title and name stay.
 - Resources are never deleted. The app has no delete option for them, and the database is set up so that deleting a section or outline can't remove a resource row.
+- The one exception is deleting your account, which deletes everything the account owns, in one transaction, in this order: its section-resource links, sections, outlines, resources (archived ones too), then the account. The database enforces that order: a link blocks deleting its resource, and an account can't be deleted while it owns records. Records are always deleted, never left without an owner, since the first account takes over records with no owner.
 - Deleting a section deletes its SectionResource links. Deleting an outline deletes its sections and their links.
 - Archiving a resource sets IsArchived to true. Its existing SectionResource links stay as they are, so outlines that already use it don't change.
 - Archived resources are left out of the list on the Add Resource to Section page.
 - Restoring a resource sets IsArchived back to false and clears DateArchived. It can then be added to sections again, and its existing links are unchanged.
 
-**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes.
+**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes. The app checks a signed-in browser's account on every page load, so if an account is deleted or its password is changed, every other browser signed in to it is signed out at its next page load.
 
 **Owners:** every outline and every resource belongs to one account (UserId). Sections and section-resource links don't need their own: they belong to an outline. Accounts can't be deleted while they own records.
 
@@ -385,7 +391,8 @@ What they cover so far:
 - the test helpers: two separate accounts, each owning its own outline, section, resource, and link between them
 - **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
-- **signed out**: 15 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
+- **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
+- **deleting an account**: it deletes the account and everything it owns (archived resources and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
 - the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing; and through the whole app, registering the first account and loading a page gives it the sample data
 
