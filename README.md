@@ -47,11 +47,13 @@ Zotero and Mendeley manage sources but aren't built around an outline. Scrivener
 
 This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version was a single-user app with no login; v1.1 adds accounts (see Register and Log in below).
 
-Resources live in a shared **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of outlines. Resources are never deleted. Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
+Each account has its own outlines and its own **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of your outlines. Resources are never deleted. Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
 
 ### Pages
 
 Every page needs you to be signed in, except Register, Log in, Privacy, and the error page. If you're signed out, any other page sends you to Log in, then back to the page you asked for. The navbar only shows My Outlines and Resource Library when you're signed in.
+
+**Every page shows and changes only your own data.** Lists, counts, and searches only include your outlines and resources, and opening or changing someone else's outline, section, resource, or link (for example by typing its number into the address) shows Not Found, exactly as if it didn't exist.
 
 **1. My Outlines (home page)**
 - **Shows:** a list of your outlines with the title, description, number of sections, and when each one was last updated
@@ -79,7 +81,7 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 - New sections are added at the bottom of the outline and can be moved from there
 
 **5. Add Resource to Section**
-- **Shows:** the active (not archived) resources in the library, which can be filtered by type or searched by title. Resources already in this section aren't listed.
+- **Shows:** the active (not archived) resources in your library, which can be filtered by type or searched by title. Resources already in this section aren't listed. Only your own resources can be added to your sections.
 - **Inputs:**
   - the resource to add
   - Notes for this section (optional), for how you plan to use the resource in this part of the paper
@@ -87,7 +89,7 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 - **After saving:** goes back to the Outline View with the resource listed under its section
 
 **6. Resource Library**
-- **Shows:** every resource with its type, title, the start of its description, and how many sections use it. A filter switches between active and archived resources.
+- **Shows:** every resource in your library with its type, title, the start of its description, and how many of your sections use it. A filter switches between active and archived resources, and the counts on it are only your own.
 - **User can:** create, view, or edit a resource, archive an active resource, and restore an archived one. There is no delete option.
 - Restoring happens right away with a Restore button (no confirmation page), since it doesn't remove anything
 

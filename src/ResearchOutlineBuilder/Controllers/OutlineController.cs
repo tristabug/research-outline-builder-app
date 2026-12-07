@@ -11,9 +11,12 @@ namespace ResearchOutlineBuilder.Controllers
 
         public OutlineController(ResearchOutlineContext ctx) => context = ctx;
 
+        // the signed-in user; every query below only sees their records (OwnedBy)
+        private string? UserId => User.GetUserId();
+
         public IActionResult Index()
         {
-            var outlines = context.Outlines
+            var outlines = context.Outlines.OwnedBy(UserId)
                 .Include(o => o.Sections)
                 .AsNoTracking()
                 .OrderByDescending(o => o.DateModified)
@@ -25,7 +28,7 @@ namespace ResearchOutlineBuilder.Controllers
         // resources in the order they were added, loaded in one query
         public IActionResult Details(int id)
         {
-            var outline = context.Outlines
+            var outline = context.Outlines.OwnedBy(UserId)
                 .Include(o => o.Sections.OrderBy(s => s.Position))
                     .ThenInclude(s => s.SectionResources.OrderBy(sr => sr.DateAdded))
                     .ThenInclude(sr => sr.Resource)
@@ -72,7 +75,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Edit(int id)
         {
-            var outline = context.Outlines.Find(id);
+            var outline = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == id);
             if (outline == null) return NotFound();
 
             ViewBag.Action = "Edit";
@@ -83,7 +86,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Edit(Outline outline)
         {
-            var existing = context.Outlines.Find(outline.OutlineId);
+            var existing = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == outline.OutlineId);
             if (existing == null) return NotFound();
 
             if (!ModelState.IsValid)
@@ -105,7 +108,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Delete(int id)
         {
-            var outline = context.Outlines
+            var outline = context.Outlines.OwnedBy(UserId)
                 .Include(o => o.Sections)
                     .ThenInclude(s => s.SectionResources)
                 .AsNoTracking()
@@ -121,7 +124,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Delete(Outline outline)
         {
-            var existing = context.Outlines.Find(outline.OutlineId);
+            var existing = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == outline.OutlineId);
             if (existing == null) return NotFound();
 
             context.Outlines.Remove(existing);
