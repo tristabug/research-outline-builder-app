@@ -22,7 +22,7 @@ Version (milestone), e.g. v1.1
 | Term | What it means in this repo | Where it lives on GitHub |
 |---|---|---|
 | **Version** | A usable release of the app that adds one meaningful feature, such as "v1.1: Accounts & Login". Versions are done in order. | A **milestone** while it's being built; a **tag and Release** once it ships |
-| **Epic** | A placeholder for a version that hasn't been planned yet. It holds the version's goal, rough scope, and size estimate. Each future version has one epic. | An issue with the `epic` label in that version's milestone |
+| **Epic** | The working record for one version; each version has one. Before the version is planned, it holds the goal, rough scope, and size estimate. Once planned, it also holds the design, the plan, and every decision made along the way, and is updated as the work goes. It stays open until the version is released. | An issue with the `epic` label in that version's milestone, with the version's issues as its **sub-issues** |
 | **Sprint** | Two weeks of work toward the current version, with a goal. Sprints are numbered across the whole project (Sprint 3 follows Sprint 2, even in a new version). | The **Sprint** field on the project. Sprints have no fixed dates. |
 | **Issue** | One piece of work small enough for a single pull request, with tasks and a "Done when" check. | An issue in the version's milestone, with its Sprint set |
 | **Backlog** | Everything planned that isn't in a sprint yet: epics and new ideas. | Issues with no Sprint set (the Backlog view) |
@@ -35,15 +35,22 @@ Only the next version is planned in detail. Later versions stay as epics until i
 When the current version ships (or is close to shipping), plan the next one:
 
 1. Open the next milestone's epic and turn its scope into issues, using the [issue format](#issue-format) below.
-2. Put each issue in the milestone and note any "Depends on #N". New issues are added to the project automatically (see [Project automation](#project-automation)).
+2. Put each issue in the milestone, add it as a **sub-issue of the epic** (on the epic, **Create sub-issue** or **Add existing issue**), and note any "Depends on #N". New issues are added to the project automatically (see [Project automation](#project-automation)).
 3. Add new options to the project's **Sprint** field (for example Sprint 3, Sprint 4). Each option's description holds "2 weeks" and the sprint's goal.
 4. Give each issue a Sprint and set its Status to Todo. In the table view, drag the issues into the order they should be done.
-5. Close the epic with a comment linking the issues it was broken into. Closing it moves its card to Done.
+5. Update the epic's description with what planning decided, under these headings:
+   - **Design:** how the version works and why, including options considered and turned down
+   - **Plan:** the issues in order, with what each depends on
+   - **Decisions log:** one dated line per decision, newest last
+   - **Open questions:** anything still to be decided
+   - **Done when:** every sub-issue closed and merged, the version tested on the hosted app, and the Release published
+
+   Leave the epic open. It's the version's working record until it ships.
 
 ## Each sprint
 
 1. **Sprint planning.** Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
-2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue).
+2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue). When a decision is made or changed while building, such as a different design or a dropped task, add it to the epic's **Decisions log** and update its Design or Plan to match.
 3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
 
 ## The steps for one issue
@@ -98,8 +105,10 @@ Closes #N
 When every issue in the milestone is closed:
 
 1. Update the README's **Status** and **Backlog** sections and any screenshots.
-2. Tag `main` and publish a GitHub Release with notes on what's new.
-3. Close the milestone.
+2. Deploy and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+3. Tag `main` and publish a GitHub Release with notes on what's new.
+4. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
+5. Close the milestone.
 
 Versions follow [semantic versioning](https://semver.org/): the minor number goes up for a new feature (v1.1 to v1.2), the patch number for fixes only (v1.1.0 to v1.1.1), and the major number for big changes (v2.0, v3.0).
 
