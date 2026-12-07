@@ -7,7 +7,7 @@ How the hosted app is set up and how to deploy a new version of it. For running 
 | Part | What it is |
 |---|---|
 | Web app | Azure App Service on Linux, .NET 10 runtime. "Always On" is off, so the app sleeps when idle and the first request after a while takes longer. |
-| Sign-in | App Service authentication with Microsoft sign-in, in front of the whole site. The app itself has no login yet (see the v1.1 milestone). |
+| Sign-in | The app's own accounts (ASP.NET Core Identity), stored in the database. Before v1.1 the app had no login, so App Service authentication with Microsoft sign-in guarded the whole site; the v1.1 release turns it off (see [Releasing v1.1](#releasing-v11-one-time)). |
 | Database | Azure SQL Database, serverless tier, with auto-pause on. After a while with no use the database pauses, and the first connection afterward waits for it to resume (about a minute). The app retries the connection during that time instead of showing the error page. |
 | Connection string | Set on the web app under **Settings → Environment variables → Connection strings**, named `ResearchOutlineContext`. It overrides the one in `appsettings.json`. It's never stored in the repo. |
 | Deploys | By hand, from a Mac or Linux terminal, as a zip of the published app. There's no automatic deploy from GitHub. |
@@ -79,7 +79,34 @@ az webapp log deployment list -g "$RG" -n "$APP" --query "[0].received_time" -o 
 
 It should show the time you just deployed.
 
-**7. Check the site.** Open it, sign in, and load My Outlines and the Resource Library. If the database was paused, the first page takes up to a minute or two; it shouldn't show the error page.
+**7. Check the site.** Open it, log in, and load My Outlines and the Resource Library. If the database was paused, the first page takes up to a minute or two; it shouldn't show the error page.
+
+## Releasing v1.1 (one time)
+
+v1.1 adds accounts, so its first deploy has extra steps around the usual ones. Do them in this order.
+
+App Service authentication stays on until your own account exists, because **the first account registered takes over all the existing data** (the outlines and resources from before accounts). While it's on, only you can reach the Register page.
+
+**1. Note the time.** Azure SQL keeps automatic backups, so if a migration goes wrong, the database can be restored to a moment before it (in the portal, the database's **Restore** button).
+
+**2. Apply the v1.1 migrations** (`AddIdentity` and `AddOwners`) to the hosted database, as described in [Database migrations](#database-migrations). Run `dotnet ef migrations list` with the same `--project` and `--connection` first: those two should show as `(Pending)`, and nothing else should. The site keeps working on the old code in the meantime, since the migrations only add tables and empty columns.
+
+**3. Deploy `main`**, following [Deploy a new version](#deploy-a-new-version) (step 2 is already done).
+
+**4. Register your account.** Open the site and sign in with Microsoft as before, then choose **Register** in the app's navbar and create your account. My Outlines and the Resource Library should list all the existing outlines and resources: they're yours now.
+
+**5. Turn off App Service authentication.**
+
+```bash
+az webapp auth update -g "$RG" -n "$APP" --enabled false
+az webapp auth show -g "$RG" -n "$APP" --query enabled -o tsv     # false
+```
+
+This leaves the Microsoft sign-in settings in place, only off, so it can be turned back on with `--enabled true`.
+
+**6. Check it signed out.** In a private browser window, open the site: it should go straight to the app's Log in page, with no Microsoft sign-in first. Log in with your account and check your data is there. From now on anyone with the link can register, and their account starts empty.
+
+**7. Update `docs/DEPLOYMENT.local.md`:** the Sign-in row, and which account owns the hosted data.
 
 ## Watching the logs
 
