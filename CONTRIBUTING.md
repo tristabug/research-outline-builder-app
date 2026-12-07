@@ -55,10 +55,25 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## The steps for one issue
 
-1. **Start.** Move the issue to **In Progress** and create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), set it to the current sprint. Then create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
 3. **Open a pull request.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `main`. "Closes #N" closes the issue, which moves it to **Done**.
+
+### Issue templates and labels
+
+Every issue starts from a template (**New issue** offers no blank issue). The templates live in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) and pre-fill the [issue format](#issue-format):
+
+| Template | Label it applies | Use it for |
+|---|---|---|
+| Milestone issue (part of a version) | none: add a type label | One piece of a planned version's work |
+| Bug | `bug` | Something in the app isn't working |
+| Enhancement | `enhancement` | A new feature or an improvement |
+| Documentation | `documentation` | A change to the README, CONTRIBUTING, or `docs/` only |
+| Chore | `chore` | Tooling, cleanup, dependency updates, repo and project settings |
+| Epic (one per version) | `epic` | A version's working record (see [How the work is organized](#how-the-work-is-organized)) |
+
+The four type labels (`bug`, `enhancement`, `documentation`, `chore`) can go on any issue, inside a version or outside one: give every issue at least one. They matter most for work outside a version, which has no milestone or epic, so its label is how it's sorted and found.
 
 ### Issue format
 
@@ -112,9 +127,18 @@ When every issue in the milestone is closed:
 
 Versions follow [semantic versioning](https://semver.org/): the minor number goes up for a new feature (v1.1 to v1.2), the patch number for fixes only (v1.1.0 to v1.1.1), and the major number for big changes (v2.0, v3.0).
 
-## New ideas and bugs
+## Work outside a version
 
-Open an issue for it and put it in the right milestone (or none if it's undecided). It's added to the project automatically as Todo with no Sprint, so it shows up in the Backlog until it's planned into a sprint. To drop an idea, close the issue with **Close as not planned**. A bug that blocks the current sprint can be added to that sprint directly.
+Every change is tracked on the board, so every change starts as an issue, even a small docs fix or a settings change, and its pull request says "Closes #N".
+
+Work that isn't part of a version's plan (a bug, a docs fix, a chore, a small improvement):
+
+- **Label:** create it from the matching template, which applies its type label.
+- **No epic, no milestone,** unless it's specific to a version's work (then make it a sub-issue of that version's epic) or has to ship with a particular version (for example, a bug that blocks its release). Milestones stay a measure of one version's feature.
+- **Sprint:** none until it's started, so it waits in the Backlog view under **No milestone**. When you start it, set the Sprint to the current sprint, so the sprint records everything done in it. A bug that blocks the current sprint can be added to that sprint right away.
+- **Releases:** it still ships in the next release. **Generate release notes** on the GitHub Release lists every merged pull request, including these.
+
+To drop an idea, close its issue with **Close as not planned**.
 
 ## Project automation
 
