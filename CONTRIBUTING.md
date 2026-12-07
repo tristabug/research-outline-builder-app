@@ -65,7 +65,7 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## Each sprint
 
-1. **Sprint planning.** Set the `CURRENT_SPRINT` repo variable to the new sprint's name, for example `Sprint 2` (repo **Settings → Secrets and variables → Actions → Variables**), so the [Set current sprint](#set-current-sprint-action) action uses it. Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
+1. **Sprint planning.** Start the sprint: **Actions → Start next sprint → Run workflow** (leave the sprint empty to start the one after the current sprint). It sets the `CURRENT_SPRINT` repo variable, which the [Set current sprint](#set-current-sprint-action) action uses; see [Start next sprint](#start-next-sprint). The next sprint has to exist in the project's **Sprint** field first. Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
 2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue). When a decision is made or changed while building, such as a different design or a dropped task, add it to the epic's **Decisions log** and update its Design or Plan to match.
 3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
 
@@ -212,5 +212,17 @@ The project's built-in workflows can't set the Sprint field, so a GitHub Action 
 
 It's set up in the repo's **Settings → Secrets and variables → Actions**:
 
-- **`CURRENT_SPRINT`** (variable): the current sprint's name, exactly as it appears in the Sprint field, for example `Sprint 1`. Update it at each sprint planning.
+- **`CURRENT_SPRINT`** (variable): the current sprint's name, exactly as it appears in the Sprint field, for example `Sprint 1`. It's changed at each sprint planning by [Start next sprint](#start-next-sprint).
 - **`PROJECT_TOKEN`** (secret): a classic personal access token with only the `project` scope. The workflow's built-in token can't edit a project owned by a personal account. If the token expires, the action's runs fail with a message saying so: create a new one and replace the secret.
+
+### Start next sprint
+
+Switches `CURRENT_SPRINT` to the next sprint at sprint planning, so the sprint doesn't have to be changed in Settings ([`.github/workflows/start-next-sprint.yml`](.github/workflows/start-next-sprint.yml)). Run it from **Actions → Start next sprint → Run workflow**:
+
+- **Sprint to start:** leave it empty for the option after the current one, in the Sprint field's order, or type a sprint's name to switch to that one (for example to go back a sprint).
+- **Dry run:** only reports what it would change.
+- It stops, without changing anything, if the current sprint is the last option (add the next one to the Sprint field, with its goal, first) or if the typed name isn't a Sprint option.
+
+It needs one more secret besides `PROJECT_TOKEN`: **`VARIABLES_TOKEN`**, a fine-grained personal access token for **this repository only**, with the repository permission **Variables: Read and write** and nothing else. The workflow's own token can't change variables, and adding the broad `repo` scope to `PROJECT_TOKEN` would give it far more access than it needs.
+
+GitHub only shows **Run workflow** for workflows on the default branch, so the button appears once this workflow reaches `main` (at a release, or as a hotfix). Until then, change `CURRENT_SPRINT` in **Settings → Secrets and variables → Actions → Variables**.
