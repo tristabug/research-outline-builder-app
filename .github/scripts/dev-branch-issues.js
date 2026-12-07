@@ -96,6 +96,14 @@ async function markInReview({ github, context, core }) {
 // needs a token that can edit issues (the workflow's GITHUB_TOKEN)
 async function linkToIssues({ github, context, core }) {
   const pr = context.payload.pull_request;
+  // Linking moves the issue to In Review (the project's built-in "Pull request linked to
+  // issue" workflow), even when the issue is already closed. So only link while the pull
+  // request is open, and only to open issues: editing a merged pull request's description
+  // must not pull its closed issues back out of Done.
+  if (pr.state !== 'open') {
+    core.info(`#${pr.number} is ${pr.merged ? 'merged' : 'closed'}: nothing is linked.`);
+    return;
+  }
   const numbers = closingRefs(pr.body);
   if (numbers.length === 0) {
     core.info(`#${pr.number} doesn't say "Closes #N": nothing to link.`);
@@ -110,6 +118,7 @@ async function linkToIssues({ github, context, core }) {
           repository(owner: $owner, name: $repo) {
             issue(number: $number) {
               id
+              state
               closedByPullRequestsReferences(first: 25, includeClosedPrs: true) { nodes { number } }
             }
           }
@@ -127,6 +136,10 @@ async function linkToIssues({ github, context, core }) {
     }
     if (issue.closedByPullRequestsReferences.nodes.some(p => p.number === pr.number)) {
       core.info(`#${pr.number} is already linked to #${issueNumber}.`);
+      continue;
+    }
+    if (issue.state !== 'OPEN') {
+      core.info(`#${issueNumber} is closed: not linked, so it stays in Done.`);
       continue;
     }
     if (dryRun) {
