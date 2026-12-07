@@ -11,6 +11,18 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 | How far along each version is | [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4) and the [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones) page |
 | What has shipped | [Releases](https://github.com/tristabug/research-outline-builder-app/releases) |
 
+## While main is frozen (until about 2026-12-13)
+
+`main` is the version of the app submitted for a class, so it stays exactly as it is until grading ends (about 2026-12-13): anyone who clones the repo or views it on GitHub gets that version. Until then, all work goes to the **`dev`** branch, docs included. The rest of this guide still applies, with these differences:
+
+- **Branch from `dev`**, not `main`: `git checkout dev && git pull`, then create the issue's branch.
+- **Open pull requests into `dev`**: `gh pr create --base dev`, or choose `dev` as the base branch on GitHub.
+- **"Closes #N" still updates the board**, through the [Dev branch issues](.github/workflows/dev-branch-issues.yml) action. GitHub itself only links pull requests to issues when they target the default branch, so the action does it instead: when the pull request opens (not as a draft), its issues move to **In Review**; when it merges, they're closed and move to **Done**. The issue's card won't list the pull request under **Linked pull requests**, and the pull request's sidebar won't show the issue.
+- **A real fix to the class version** goes in a pull request into `main`; then merge `main` into `dev` so both have it.
+- **No deploys** from `dev`.
+
+Bringing `dev` into `main` after grading is tracked in #56.
+
 ## How the work is organized
 
 ```
