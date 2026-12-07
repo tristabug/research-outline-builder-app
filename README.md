@@ -44,11 +44,13 @@ Zotero and Mendeley manage sources but aren't built around an outline. Scrivener
 
 ## Pages & Data
 
-This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version is a single-user app with no login.
+This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version was a single-user app with no login; v1.1 adds accounts (see Register and Log in below).
 
 Resources live in a shared **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of outlines. Resources are never deleted. Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
 
 ### Pages
+
+Every page needs you to be signed in, except Register, Log in, Privacy, and the error page. If you're signed out, any other page sends you to Log in, then back to the page you asked for. The navbar only shows My Outlines and Resource Library when you're signed in.
 
 **1. My Outlines (home page)**
 - **Shows:** a list of your outlines with the title, description, number of sections, and when each one was last updated
@@ -122,8 +124,8 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 
 **13. Log in** (`/identity/account/login`)
 - **Inputs:** Email, Password, Remember me
-- **After logging in:** goes back to the page you came from, or My Outlines
-- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password)
+- **After logging in:** goes back to the page that sent you to Log in, or My Outlines
+- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password). Logging out goes back to Log in.
 - There's no "forgot password" option: the app doesn't send email. Keep your password somewhere safe.
 
 ### Data
