@@ -25,7 +25,7 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 
 The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
 
-"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. The one difference from pull requests into `main`: the issue's card doesn't list the pull request under **Linked pull requests**.
+"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. GitHub itself only links a pull request to the issue it closes when the pull request targets the default branch, so the action does it instead: it links the pull request to the issue (shown in the issue's **Development** section and the card's **Linked pull requests**), moves the issue to In Review, and closes it on merge. Creating the branch from the issue (**Development → Create a branch**, or `gh issue develop`) isn't needed: it links only the branch, not the pull request.
 
 ## How the work is organized
 
@@ -73,7 +73,7 @@ When the current version ships (or is close to shipping), plan the next one:
 
 1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within about 15 minutes (right away once its pull request opens). Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
-3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
+3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The pull request is linked to the issue's **Development** section and the issue moves to **In Review** (the [Dev branch issues](#dev-branch-issues-action) action does both). If the link is missing (for example, "Closes #N" was left out), add "Closes #N" to the description, or link it by hand: on the issue, click the gear next to **Development** and select the pull request.
 4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
 
 ### Issue templates and labels
@@ -180,7 +180,7 @@ GitHub only links a pull request to the issues it closes ("Closes #N") when the 
 
 | When | What it does |
 |---|---|
-| A pull request into `dev` opens, is edited, or is marked ready for review (not a draft) | Its open issues in **Todo** or **In Progress** move to **In Review** |
+| A pull request into `dev` opens, is edited, or is marked ready for review | It's linked to each issue it closes, so it shows in the issue's **Development** section and the card's **Linked pull requests** (drafts too). Unless it's a draft, its open issues in **Todo** or **In Progress** move to **In Review** |
 | It merges | Its open issues get a "Closed by #N" comment and are closed as completed; the **Item closed** workflow moves them to **Done** |
 | It's closed without merging | Nothing changes |
 
