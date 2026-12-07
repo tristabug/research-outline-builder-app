@@ -356,6 +356,24 @@ On Windows the app uses SQL Server LocalDB, so there's no Docker and no settings
 
 Docker also works on Windows: follow the macOS / Linux steps in PowerShell, but put the `docker run` command on one line or end its first line with a backtick (`` ` ``) instead of `\`.
 
+### Running the Tests
+
+From the repo root:
+
+```bash
+dotnet test
+```
+
+The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in a few seconds.
+
+One difference from SQL Server to keep in mind when writing tests: SQLite's text search (`Contains`) matches upper and lower case exactly, while SQL Server ignores case. Tests that search use the same case as the data.
+
+What they cover so far:
+- the sample data a new database starts with
+- the account rules: password length, uppercase, lowercase, and number; one account per email, whatever its case
+- the test helpers: two separate accounts, each with its own outline, section, and resource
+- My Outlines lists outlines, newest first, for a signed-in user
+
 ### Backing Up the Database
 
 Back up your local database before applying new migrations (`dotnet ef database update` after pulling changes), so you can go back if something goes wrong. Replace `<your password>` with your `sa` password.
@@ -394,8 +412,13 @@ src/ResearchOutlineBuilder/
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
   Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
+  Models/AccountRules.cs password and email rules for accounts, shared with the tests
   Migrations/            EF Core migrations
   Views/                 Razor views for each controller
+tests/ResearchOutlineBuilder.Tests/
+  Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data)
+                         and SignedInAs (makes a controller act for a signed-in user)
+  *Tests.cs              the tests, one file per area
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed
   wireframes/            draw.io wireframes

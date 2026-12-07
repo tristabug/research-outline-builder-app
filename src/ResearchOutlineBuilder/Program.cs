@@ -29,21 +29,10 @@ builder.Services.AddDbContext<ResearchOutlineContext>(options =>
             errorNumbersToAdd: null)));
 
 // Accounts (ASP.NET Core Identity) with its built-in Register, Log in, and Log out pages.
-// Accounts are stored in the same database, through ResearchOutlineContext.
+// Accounts are stored in the same database, through ResearchOutlineContext. The password and
+// email rules are in Models/AccountRules.cs, shared with the tests.
 builder.Services
-    .AddDefaultIdentity<ApplicationUser>(options =>
-    {
-        // there's no email sender, so accounts can't be confirmed by email
-        options.SignIn.RequireConfirmedAccount = false;
-        options.User.RequireUniqueEmail = true;
-
-        // at least 8 characters, with an uppercase letter, a lowercase letter, and a number
-        options.Password.RequiredLength = 8;
-        options.Password.RequireUppercase = true;
-        options.Password.RequireLowercase = true;
-        options.Password.RequireDigit = true;
-        options.Password.RequireNonAlphanumeric = false;
-    })
+    .AddDefaultIdentity<ApplicationUser>(AccountRules.Apply)
     .AddEntityFrameworkStores<ResearchOutlineContext>();
 builder.Services.AddRazorPages();
 
