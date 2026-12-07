@@ -20,8 +20,10 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 
 - **Each issue:** branch from an up-to-date `dev` (`git checkout dev && git pull`), and open the pull request into `dev` (`gh pr create --base dev`, or choose `dev` as the base branch on GitHub).
 - **A release** merges `dev` into `main` (see [Releasing a version](#releasing-a-version)). That's how work reaches `main`, and only then is it deployed.
-- **An urgent fix to the released version:** branch from `main`, open the pull request into `main`, release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
+- **An urgent fix to the released version:** branch from `main`, open the pull request into `main` with the **`hotfix`** label, release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
 - **Not before 2026-12-13:** `main` is the version submitted for a class until grading ends, so no release or fix goes into `main` before then.
+
+The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
 
 "Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. The one difference from pull requests into `main`: the issue's card doesn't list the pull request under **Linked pull requests**.
 
@@ -88,6 +90,8 @@ Every issue starts from a template (**New issue** offers no blank issue). The te
 | Epic (one per version) | `epic` | A version's working record (see [How the work is organized](#how-the-work-is-organized)) |
 
 The four type labels (`bug`, `enhancement`, `documentation`, `chore`) can go on any issue, inside a version or outside one: give every issue at least one. They matter most for work outside a version, which has no milestone or epic, so its label is how it's sorted and found.
+
+The **`hotfix`** label goes on a pull request, not an issue: it marks an urgent fix to the released version, the only pull request besides a release that may go into `main` (see [Branches](#branches-main-and-dev)).
 
 ### Issue format
 
@@ -179,6 +183,10 @@ GitHub only links a pull request to the issues it closes ("Closes #N") when the 
 | A pull request into `dev` opens, is edited, or is marked ready for review (not a draft) | Its open issues in **Todo** or **In Progress** move to **In Review** |
 | It merges | Its open issues get a "Closed by #N" comment and are closed as completed; the **Item closed** workflow moves them to **Done** |
 | It's closed without merging | Nothing changes |
+
+### Main branch guard
+
+`main` only takes a release or an urgent fix, so a check ([`.github/workflows/guard-main.yml`](.github/workflows/guard-main.yml)) runs on every pull request into `main`. It passes when the pull request comes from `dev` (a release) or has the `hotfix` label, and fails otherwise, with a message saying to change the base branch to `dev`. Adding or removing the label runs it again. It needs no secrets.
 
 ### Set current sprint action
 
