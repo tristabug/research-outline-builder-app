@@ -130,6 +130,7 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 - **After logging in:** goes back to the page that sent you to Log in, or My Outlines
 - **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password, or delete your account). Logging out goes back to Log in.
 - There's no "forgot password" option: the app doesn't send email. Keep your password somewhere safe.
+- **Lockout:** 5 wrong passwords in a row lock the account for 5 minutes, so a password can't be guessed by trying again and again. While it's locked, Log in says "Too many wrong passwords. Try again in a few minutes." and refuses even the right password. It unlocks on its own, and logging in with the right password before the limit resets the count. Changing your password and deleting your account (which also ask for your password) need you to be signed in already, so they don't count toward it.
 
 **14. Delete account** (account settings, `/identity/account/manage/deleteaccount`)
 - **Shows:** a warning with how many outlines (and their sections) and resources, including archived ones, will be deleted
@@ -244,7 +245,7 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Archived resources are left out of the list on the Add Resource to Section page.
 - Restoring a resource sets IsArchived back to false and clears DateArchived. It can then be added to sections again, and its existing links are unchanged.
 
-**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes. The app checks a signed-in browser's account on every page load, so if an account is deleted or its password is changed, every other browser signed in to it is signed out at its next page load.
+**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes. AspNetUsers also counts wrong passwords in a row (AccessFailedCount) and records when a lockout ends (LockoutEnd). The app checks a signed-in browser's account on every page load, so if an account is deleted or its password is changed, every other browser signed in to it is signed out at its next page load.
 
 **Owners:** every outline and every resource belongs to one account (UserId). Sections and section-resource links don't need their own: they belong to an outline. Accounts can't be deleted while they own records.
 
@@ -404,6 +405,7 @@ One difference from SQL Server to keep in mind when writing tests: SQLite's text
 What they cover so far:
 - the sample data a new database starts with
 - the account rules: password length, uppercase, lowercase, and number; one account per email, whatever its case
+- **lockout**, through the whole app: 5 wrong passwords lock the account and even the right password is then refused, fewer just say "Invalid login attempt", the right password before the limit resets the count, another account isn't affected, the lockout ends on its own, an email with no account is always just invalid, and Identity's separate Lockout page stays turned off
 - the test helpers: two separate accounts, each owning its own outline, section, resource, and link between them
 - **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
@@ -445,7 +447,8 @@ dotnet ef database update
 
 ```
 src/ResearchOutlineBuilder/
-  Areas/Identity/Pages/  the Log in and Register pages and the account menu, changed from Identity's built-in versions
+  Areas/Identity/Pages/  the Log in (with lockout) and Register pages and the account menu, changed from Identity's
+                         built-in versions, and the Delete account page
   Controllers/           Outline, Section, SectionResource (links), Resource, Home (Privacy), Error (the one error page)
   Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types, ApplicationUser (accounts)
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
