@@ -139,7 +139,9 @@ Error pages are handled once, for the whole app (see Program.cs, `ErrorControlle
 
 - **Someone else's record** returns `NotFound()`, exactly like a record that doesn't exist (see the access rules in the README).
 - **To change what an error says, or add a status code,** edit the list in `Models/ErrorPages.cs`: one line per code.
-- **Never show error details** (exception messages or stack traces) on a page. The 500 page shows only a reference to find the error in the logs.
+- **Never show error details** (exception messages or stack traces) on a page. The 500 and 503 pages show only a reference to find the error in the logs.
+- **Don't catch an exception just to log it.** A crash is logged once, by the error page, with the reference it shows; catch only what you can handle (like a duplicate save that gets a friendly message).
+- **The error page reads no data.** While it's drawn for a crash, the sign-in check and the data takeover skip the database, since the crash may be the database itself. Keep it that way: no database reads in `ErrorController`, its view, or the layout.
 
 ## Releasing a version
 

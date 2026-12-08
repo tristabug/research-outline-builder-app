@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResearchOutlineBuilder.Tests.Support;
 
 namespace ResearchOutlineBuilder.Tests;
@@ -141,10 +142,35 @@ public class ErrorPageTests
         await AssertErrorPageAsync(response, HttpStatusCode.NotFound, "We couldn&#x27;t find that page");
     }
 
+    [Fact]
+    public async Task Opening_a_button_only_address_is_the_Not_Found_page_and_changes_nothing()
+    {
+        using var db = new TestDatabase();
+        using var app = new TestApp(db);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+        await browser.GetAsync("/");
+        string before = await db.SnapshotAsync();
+
+        // Move up only takes a form post, from the arrow button in the Outline View. The app's
+        // routes give an address with no page for that method a 404, not a 405.
+        var response = await browser.GetAsync("/section/moveup/1");
+
+        await AssertErrorPageAsync(response, HttpStatusCode.NotFound, "We couldn&#x27;t find that page");
+        Assert.Equal(before, await db.SnapshotAsync());
+    }
+
     // ---- crashes, with a page that always throws (CrashController, below) ----
 
-    private static TestApp AppWithACrashingPage(TestDatabase db, string environment) => new(db, environment,
-        services => services.AddMvcCore().AddApplicationPart(typeof(CrashController).Assembly));
+    private static TestApp AppWithACrashingPage(TestDatabase db, string environment, TestLog? log = null) => new(db, environment,
+        services =>
+        {
+            services.AddMvcCore().AddApplicationPart(typeof(CrashController).Assembly);
+            if (log is not null) services.AddSingleton<ILoggerProvider>(log);
+        });
+
+    private static string ReferenceOn(string html) =>
+        Regex.Match(html, "Reference: <code>([^<]+)</code>").Groups[1].Value;
 
     [Fact]
     public async Task A_crash_on_the_hosted_app_is_the_styled_page_with_a_reference_and_no_details()
@@ -161,6 +187,26 @@ public class ErrorPageTests
     }
 
     [Fact]
+    public async Task A_crash_is_logged_once_with_the_reference_shown_on_the_page()
+    {
+        using var db = new TestDatabase();
+        var log = new TestLog();
+        using var app = AppWithACrashingPage(db, "Production", log);
+        using var browser = app.CreateBrowser();
+
+        var response = await browser.GetAsync("/test/crash");
+
+        string reference = ReferenceOn(await response.Content.ReadAsStringAsync());
+        Assert.NotEmpty(reference);
+        // one entry for the crash, not two (the crash handler doesn't log it again), with the
+        // exception and the same reference the page shows
+        var entry = Assert.Single(log.Entries, e => e.Exception?.Message == SecretDetail);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Contains(reference, entry.Message);
+        Assert.Contains("/test/crash", entry.Message);
+    }
+
+    [Fact]
     public async Task A_crash_in_Development_still_shows_the_detailed_exception_page()
     {
         using var db = new TestDatabase();
@@ -173,6 +219,91 @@ public class ErrorPageTests
         string body = await response.Content.ReadAsStringAsync();
         Assert.Contains(SecretDetail, body);
         Assert.DoesNotContain("id=\"error-page\"", body);
+    }
+}
+
+// ---- the database not answering, even after the retries (DatabaseSwitch) ----
+
+public class DatabaseUnavailableTests
+{
+    private static TestApp HostedApp(TestDatabase db, DatabaseSwitch database, TestLog log) => new(db, "Production",
+        services => { database.AddTo(services); services.AddSingleton<ILoggerProvider>(log); });
+
+    private static async Task AssertDatabaseUnavailablePageAsync(HttpResponseMessage response, TestLog log)
+    {
+        string html = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("id=\"error-page\"", html);
+        Assert.Contains("The database isn&#x27;t available right now", html);
+        Assert.Contains("navbar-brand", html);
+        Assert.Equal("60", response.Headers.GetValues("Retry-After").Single());
+        Assert.DoesNotContain("Exception", html);
+        Assert.DoesNotContain("test: ", html);   // no error details
+        string reference = Regex.Match(html, "Reference: <code>([^<]+)</code>").Groups[1].Value;
+        Assert.NotEmpty(reference);
+        Assert.Contains(log.Entries, e => e.Level == LogLevel.Error && e.Message.Contains(reference));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // the sample data is still waiting to be taken over, which reads the database too
+    public async Task A_signed_in_page_is_the_database_unavailable_page(bool sampleDataTakenOver)
+    {
+        // the hardest case: checking the sign-in needs the database too
+        using var db = new TestDatabase();
+        var database = new DatabaseSwitch();
+        var log = new TestLog();
+        using var app = HostedApp(db, database, log);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+        if (sampleDataTakenOver) await browser.GetAsync("/");
+
+        database.Down = true;
+        var response = await browser.GetAsync("/");
+
+        await AssertDatabaseUnavailablePageAsync(response, log);
+    }
+
+    [Fact]
+    public async Task Logging_in_is_the_database_unavailable_page()
+    {
+        using var db = new TestDatabase();
+        var database = new DatabaseSwitch();
+        var log = new TestLog();
+        using var app = HostedApp(db, database, log);
+        using (var setup = app.CreateBrowser()) await setup.RegisterAsync("first@example.com");
+        using var browser = app.CreateBrowser();
+        var loginPage = await browser.GetStringAsync("/identity/account/login");   // needs no database
+        string token = Regex.Match(loginPage, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+        database.Down = true;
+        var response = await browser.PostAsync("/identity/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.Email"] = "first@example.com", ["Input.Password"] = TestDatabase.Password,
+            ["Input.RememberMe"] = "false", ["__RequestVerificationToken"] = token,
+        }));
+
+        await AssertDatabaseUnavailablePageAsync(response, log);
+    }
+
+    [Fact]
+    public async Task Once_the_database_answers_again_the_app_works()
+    {
+        using var db = new TestDatabase();
+        var database = new DatabaseSwitch();
+        var log = new TestLog();
+        using var app = HostedApp(db, database, log);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+        await browser.GetAsync("/");
+
+        database.Down = true;
+        await browser.GetAsync("/");
+        database.Down = false;
+        var response = await browser.GetAsync("/");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);   // still signed in, My Outlines
+        Assert.Contains("My Outlines", await response.Content.ReadAsStringAsync());
     }
 }
 
