@@ -138,9 +138,10 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 
 **15. Error pages** (any address that goes wrong)
 - **Shows:** the status code, a title, and a short message, in the app's own layout, with links to My Outlines and the Resource Library (or Log in, when you're signed out). The address in the browser stays the one you asked for, and the response keeps its real status code.
-- **404, We couldn't find that page:** a wrong address, a record that was deleted, or someone else's record. These look exactly the same, so the page never shows whether a record exists.
+- **404, We couldn't find that page:** a wrong address (including opening a button-only address, like an arrow button's, directly), a record that was deleted, or someone else's record. These look exactly the same, so the page never shows whether a record exists.
 - **400, That didn't go through:** usually a form left open so long it expired. Go back, reload, and try again; nothing was saved.
-- **500, Something went wrong on our end:** a crash, with a reference to find it in the logs, and never any details of the error. When running locally (Development), the detailed exception page shows instead.
+- **500, Something went wrong on our end:** a crash, with a reference, and never any details of the error. The crash is logged once with the same reference, so it can be found in the logs (see [DEPLOYMENT.md](docs/DEPLOYMENT.md#watching-the-logs)). When running locally (Development), the detailed exception page shows instead.
+- **503, The database isn't available right now:** the database didn't answer even after the app waited about 2 minutes for it (usually the hosted database taking unusually long to start up after a quiet spell). Wait a minute and reload; the page tells browsers to try again after 60 seconds. It works even when you're signed in, though checking a sign-in normally reads the database. Also logged with its reference. Like the 500, it shows only when not running locally.
 - Any other error code gets a general "Something went wrong" page. Open to everyone, signed in or not; signed-out visitors to an app page still go to Log in first.
 
 ### Data
@@ -408,7 +409,7 @@ What they cover so far:
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
 - **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
 - **deleting an account**: it deletes the account and everything it owns (archived resources and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
-- **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, and an expired form each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, while Development still shows the detailed exception page
+- **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, an expired form, and opening a button-only address each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, and is logged once with that reference, while Development still shows the detailed exception page; **the database not answering** (even after the retries) shows the 503 page with Retry-After, logged with its reference, when signed out, when signed in, and before the sample data is taken over, and the app works again once the database answers
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
 - the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing; and through the whole app, registering the first account and loading a page gives it the sample data
 
@@ -458,7 +459,8 @@ tests/ResearchOutlineBuilder.Tests/
   Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data,
                          and a snapshot of all the data), SignedInAs and WithForm (make a controller act for a
                          signed-in user posting a form), and TestApp (the whole app in memory on that database,
-                         as Development unless a test asks for Production)
+                         as Development unless a test asks for Production), TestLog (what the app logs), and
+                         DatabaseSwitch (makes the database stop answering)
   *Tests.cs              the tests, one file per area
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed

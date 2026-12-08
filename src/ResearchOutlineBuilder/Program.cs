@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics;  // ExceptionHandledType
 using Microsoft.AspNetCore.Identity;    // SecurityStampValidatorOptions
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -49,17 +50,37 @@ builder.Services.AddScoped<AccountDeletion>();
 // at once instead of seeing an empty app until then. It's one small lookup per request.
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 
+// ...except while drawing the error page for a crash. That check reads the database, and the
+// crash may be the database not answering, so checking again would crash the error page too.
+// The error page only uses the sign-in to choose its links; it reads no data.
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    var validate = options.Events.OnValidatePrincipal;
+    options.Events.OnValidatePrincipal = context =>
+        ErrorPages.IsDrawingCrashPage(context.HttpContext) ? Task.CompletedTask : validate(context);
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 // Error pages are handled here, once, for the whole app (see ErrorController and Models/ErrorPages.cs):
-// - A crash shows the error page as a 500. In Development, the detailed exception page shows instead.
+// - A crash shows the error page as a 500, or a 503 when the database didn't answer even after the
+//   retries. In Development, the detailed exception page shows instead.
 // - Any error response without a page of its own (a controller's NotFound(), an unknown address, a
 //   turned-off Identity page, an expired form) is drawn by the same error page, keeping its status code
 //   and the address the browser asked for. Controllers just return NotFound() and the like.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/error/500");
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandlingPath = "/error/500",
+        // a fresh set of services for the error page, so nothing from the failed request (like a
+        // database context in a bad state) is reused
+        CreateScopeForErrors = true,
+        // ErrorController logs the crash with the reference the page shows, so it isn't logged twice.
+        // If drawing the error page fails too, this still logs the original crash.
+        SuppressDiagnosticsCallback = context => context.ExceptionHandledBy == ExceptionHandledType.ExceptionHandlingPath,
+    });
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
@@ -114,10 +135,11 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 
 // on a signed-in request, if any outlines or resources have no owner and this is the first
-// account, it takes them over (see Models/DataLayer/OwnerlessDataClaim.cs)
+// account, it takes them over (see Models/DataLayer/OwnerlessDataClaim.cs). Not while drawing the
+// error page for a crash, which reads no data (the crash may be the database not answering).
 app.Use(async (context, next) =>
 {
-    if (context.User.GetUserId() is string userId)
+    if (context.User.GetUserId() is string userId && !ErrorPages.IsDrawingCrashPage(context))
     {
         await context.RequestServices.GetRequiredService<OwnerlessDataClaim>()
             .ClaimIfFirstAccountAsync(userId);

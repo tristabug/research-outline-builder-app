@@ -106,7 +106,13 @@ This leaves the Microsoft sign-in settings in place, only off, so it can be turn
 
 **6. Check it signed out.** In a private browser window, open the site: it should go straight to the app's Log in page, with no Microsoft sign-in first. Log in with your account and check your data is there. From now on anyone with the link can register, and their account starts empty.
 
-**7. Update `docs/DEPLOYMENT.local.md`:** the Sign-in row, and which account owns the hosted data.
+**7. Keep the app's logs,** so an error page's reference can be looked up later (see [Watching the logs](#watching-the-logs)):
+
+```bash
+az webapp log config -g "$RG" -n "$APP" --docker-container-logging filesystem
+```
+
+**8. Update `docs/DEPLOYMENT.local.md`:** the Sign-in row, which account owns the hosted data, and that container logging is on.
 
 ## Watching the logs
 
@@ -115,6 +121,21 @@ az webapp log tail -g "$RG" -n "$APP"
 ```
 
 When the database is resuming, lines like *"A transient exception occurred during execution. The operation will be retried after …"* are expected: that's the app waiting for it. Press Ctrl+C to stop.
+
+**Finding an error page's reference.** The 500 and 503 error pages show a reference, like `00-4bf92f…-00`. The app logs each of those errors once, with the same reference and the full error:
+
+```
+Error 500 on GET /outlines/3. Reference: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00
+```
+
+While it's happening, it shows in `az webapp log tail`. For one that already happened, container logging has to be on (step 7 of [Releasing v1.1](#releasing-v11-one-time)); then download the recent logs and search them for the reference:
+
+```bash
+az webapp log download -g "$RG" -n "$APP" --log-file ~/Desktop/rob-logs.zip
+unzip -oq ~/Desktop/rob-logs.zip -d ~/Desktop/rob-logs && grep -r "<reference>" ~/Desktop/rob-logs
+```
+
+Delete the downloaded logs when you're done: they hold the full error details the page leaves out.
 
 ## Checking the database
 
@@ -142,6 +163,7 @@ The app doesn't apply migrations when it starts. To apply new ones to the hosted
 
 ## If something goes wrong
 
-- **Error page right after a deploy:** watch the logs while you load a page to see the exception.
+- **Error page right after a deploy:** watch the logs while you load a page to see the exception, or look up the page's reference (see [Watching the logs](#watching-the-logs)).
+- **"The database isn't available right now" (503):** the database didn't answer even after the app waited about 2 minutes. Check its status (see [Checking the database](#checking-the-database)); if it's `Resuming`, wait and reload. If it stays unavailable, check [Azure status](https://azure.status.microsoft/) and the database in the portal.
 - **A deploy broke the site:** check out the last good commit, then publish, zip, and deploy it the same way.
 - **The deploy command fails with a sign-in error:** run `az login` again.
