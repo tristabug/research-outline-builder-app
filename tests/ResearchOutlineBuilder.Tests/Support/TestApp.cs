@@ -13,17 +13,21 @@ namespace ResearchOutlineBuilder.Tests.Support;
 // The whole app, running in memory: the same middleware, sign-in filter, routing, and pages
 // as the real thing, but on a test's SQLite database instead of SQL Server. Use it for what
 // calling a controller directly can't test, like being sent to Log in when signed out.
-public sealed class TestApp(TestDatabase db) : WebApplicationFactory<Program>
+// It runs as Development unless a test asks for another environment (the hosted app runs
+// as Production), and a test can add services of its own, like a page that crashes.
+public sealed class TestApp(TestDatabase db, string environment = "Development",
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(environment);
         builder.ConfigureTestServices(services =>
         {
             // replace the app's SQL Server setup with the test database
             services.RemoveAll<DbContextOptions<ResearchOutlineContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<ResearchOutlineContext>>();
             services.AddDbContext<ResearchOutlineContext>(options => options.UseSqlite(db.Connection));
+            configureServices?.Invoke(services);
         });
     }
 
