@@ -133,6 +133,14 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 Closes #N
 ```
 
+## Errors in the app
+
+Error pages are handled once, for the whole app (see Program.cs, `ErrorController`, and `Models/ErrorPages.cs`). In a controller or page, return `NotFound()`, `BadRequest()`, and the like, with no view of their own: the styled error page is drawn for them, with the right status code. Never build an error view by hand.
+
+- **Someone else's record** returns `NotFound()`, exactly like a record that doesn't exist (see the access rules in the README).
+- **To change what an error says, or add a status code,** edit the list in `Models/ErrorPages.cs`: one line per code.
+- **Never show error details** (exception messages or stack traces) on a page. The 500 page shows only a reference to find the error in the logs.
+
 ## Releasing a version
 
 When every issue in the milestone is closed:

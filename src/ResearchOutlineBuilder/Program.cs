@@ -8,7 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 // Every page needs a signed-in user. Signed-out visitors are sent to Log in, then back to the
 // page they asked for. Pages marked [AllowAnonymous] are open to everyone: Identity's Log in,
-// Register, and Log out pages, and the Privacy and error pages (HomeController).
+// Register, and Log out pages, the Privacy page (HomeController), and the error page (ErrorController).
 // (A filter, rather than an authorization fallback policy, so static files like CSS stay
 // public and the Log in page is styled.)
 builder.Services.AddControllersWithViews(options => options.Filters.Add(new AuthorizeFilter()));
@@ -52,19 +52,25 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options => options.Val
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+// Error pages are handled here, once, for the whole app (see ErrorController and Models/ErrorPages.cs):
+// - A crash shows the error page as a 500. In Development, the detailed exception page shows instead.
+// - Any error response without a page of its own (a controller's NotFound(), an unknown address, a
+//   turned-off Identity page, an expired form) is drawn by the same error page, keeping its status code
+//   and the address the browser asked for. Controllers just return NotFound() and the like.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler("/error/500");
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+app.UseStatusCodePagesWithReExecute("/error/{0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();
 
 // Identity's built-in UI includes pages this app can't support: anything that sends email
 // (there's no email sender), external logins, two-factor sign-in, and personal-data downloads.
-// They return Not Found, and the Log in, Register, and account pages don't link to them.
+// They return Not Found (the error page), and the Log in, Register, and account pages don't link to them.
 string[] unsupportedIdentityPages =
 [
     "ForgotPassword", "ForgotPasswordConfirmation", "ResetPassword", "ResetPasswordConfirmation",

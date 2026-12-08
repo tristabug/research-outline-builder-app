@@ -136,6 +136,13 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 - **Inputs:** your password, to confirm
 - **After deleting:** the account and everything it owns are gone for good, you're signed out (in every browser, not only this one), and you're on Log in with a message saying what was deleted. The wrong password deletes nothing.
 
+**15. Error pages** (any address that goes wrong)
+- **Shows:** the status code, a title, and a short message, in the app's own layout, with links to My Outlines and the Resource Library (or Log in, when you're signed out). The address in the browser stays the one you asked for, and the response keeps its real status code.
+- **404, We couldn't find that page:** a wrong address, a record that was deleted, or someone else's record. These look exactly the same, so the page never shows whether a record exists.
+- **400, That didn't go through:** usually a form left open so long it expired. Go back, reload, and try again; nothing was saved.
+- **500, Something went wrong on our end:** a crash, with a reference to find it in the logs, and never any details of the error. When running locally (Development), the detailed exception page shows instead.
+- Any other error code gets a general "Something went wrong" page. Open to everyone, signed in or not; signed-out visitors to an app page still go to Log in first.
+
 ### Data
 
 **Outline**
@@ -309,6 +316,7 @@ Working prototype with accounts. These features from the [Pages & Data](#pages--
 - Add Resource to Section, including creating a new resource and coming back with it selected
 - Validation for required fields, years, DOIs, and URLs, and sample data to try everything out
 - Accounts (v1.1): Register, Log in, Log out, change your password, and delete your account. Every page except Log in, Register, and Privacy needs you to be signed in, and everyone sees and changes only their own outlines and resources.
+- Error pages in the app's own layout for every error, such as a page that isn't found or a form that expired
 - Automated tests for the access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
 
 Not built yet: the Resource Details page and the resource change log. See the [Backlog](#backlog).
@@ -386,9 +394,9 @@ From the repo root:
 dotnet test
 ```
 
-The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in about 20 seconds.
+The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in about 30 seconds.
 
-Most tests call a controller directly, as a signed-in user. Rules that live outside the controllers (the sign-in requirement, and the first account taking over data) are tested through **the whole app running in memory** (`TestApp`, ASP.NET Core's `WebApplicationFactory`), with the same middleware, routing, and pages, on the test's SQLite database.
+Most tests call a controller directly, as a signed-in user. Rules that live outside the controllers (the sign-in requirement, the first account taking over data, and the error pages) are tested through **the whole app running in memory** (`TestApp`, ASP.NET Core's `WebApplicationFactory`), with the same middleware, routing, and pages, on the test's SQLite database.
 
 One difference from SQL Server to keep in mind when writing tests: SQLite's text search (`Contains`) matches upper and lower case exactly, while SQL Server ignores case. Tests that search use the same case as the data.
 
@@ -400,6 +408,7 @@ What they cover so far:
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
 - **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
 - **deleting an account**: it deletes the account and everything it owns (archived resources and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
+- **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, and an expired form each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, while Development still shows the detailed exception page
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
 - the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing; and through the whole app, registering the first account and loading a page gives it the sample data
 
@@ -436,18 +445,20 @@ dotnet ef database update
 ```
 src/ResearchOutlineBuilder/
   Areas/Identity/Pages/  the Log in and Register pages and the account menu, changed from Identity's built-in versions
-  Controllers/           Outline, Section, SectionResource (links), Resource
+  Controllers/           Outline, Section, SectionResource (links), Resource, Home (Privacy), Error (the one error page)
   Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types, ApplicationUser (accounts)
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
   Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
   Models/AccountRules.cs password and email rules for accounts, shared with the tests
+  Models/ErrorPages.cs   what the error page says for each status code
   Migrations/            EF Core migrations
   Views/                 Razor views for each controller
 tests/ResearchOutlineBuilder.Tests/
   Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data,
                          and a snapshot of all the data), SignedInAs and WithForm (make a controller act for a
-                         signed-in user posting a form), and TestApp (the whole app in memory on that database)
+                         signed-in user posting a form), and TestApp (the whole app in memory on that database,
+                         as Development unless a test asks for Production)
   *Tests.cs              the tests, one file per area
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed
