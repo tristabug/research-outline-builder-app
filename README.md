@@ -480,14 +480,16 @@ Upcoming work is planned in versions and tracked on GitHub. [CONTRIBUTING.md](CO
 - [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4): each version's issues by status
 - [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones): percent complete for each version
 
-Planned versions, in order:
+Versions, in order:
 
-- **[v1.1: Accounts & Login](https://github.com/tristabug/research-outline-builder-app/milestone/4)**, so each person has their own outlines and Resource Library
+- **[v1.1: Accounts & Login](https://github.com/tristabug/research-outline-builder-app/milestone/4)** (released), so each person has their own outlines and Resource Library
 - **[v1.2: Change Log & Resource Details](https://github.com/tristabug/research-outline-builder-app/milestone/1)**
   - Record every create, edit, archive, and restore in a change log (the ResourceChange tables in the plan)
   - A Resource Details page with all of a resource's fields, where it's used, and its change log, plus a View button in the Resource Library
   - Automated tests covering the change log, controllers, and validation rules
-- **[v1.3: Drag-and-drop reordering](https://github.com/tristabug/research-outline-builder-app/milestone/2)** of sections, alongside the up/down arrows
+- **[v1.3: Drag-and-drop & Draft Saving](https://github.com/tristabug/research-outline-builder-app/milestone/2)**
+  - Drag-and-drop reordering of sections, alongside the up/down arrows
+  - Keep what you typed in a form if you're signed out partway through it, and bring it back after logging in
 - **[v2.0: Word export](https://github.com/tristabug/research-outline-builder-app/milestone/3)** of an outline as a starting draft (see [Planned Integrations](#planned-integrations-stretch-goals))
 - **[v3.0: Mendeley import](https://github.com/tristabug/research-outline-builder-app/milestone/5)** into the Resource Library (see [Planned Integrations](#planned-integrations-stretch-goals)). This comes after login so each user connects their own Mendeley account.
 
