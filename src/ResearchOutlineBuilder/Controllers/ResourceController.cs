@@ -20,17 +20,22 @@ namespace ResearchOutlineBuilder.Controllers
             nameof(Resource.IsArchived),
             nameof(Resource.DateCreated),
             nameof(Resource.DateArchived),
+            nameof(Resource.UserId),
+            nameof(Resource.User),
             nameof(Resource.SectionResources)
         };
 
         public ResourceController(ResearchOutlineContext ctx) => context = ctx;
+
+        // the signed-in user; every query below only sees their records (OwnedBy)
+        private string? UserId => User.GetUserId();
 
         public IActionResult Index(string? status, ResourceType? type, string? search)
         {
             bool showArchived = status == "archived";
             search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 
-            var query = context.Resources.AsNoTracking()
+            var query = context.Resources.OwnedBy(UserId).AsNoTracking()
                 .Where(r => r.IsArchived == showArchived);
             if (type.HasValue)
                 query = query.Where(r => r.ResourceType == type.Value);
@@ -46,8 +51,8 @@ namespace ResearchOutlineBuilder.Controllers
                     .OrderBy(r => r.Title)
                     .Select(r => new ResourceListItem { Resource = r, SectionCount = r.SectionResources.Count })
                     .ToList(),
-                ActiveCount = context.Resources.Count(r => !r.IsArchived),
-                ArchivedCount = context.Resources.Count(r => r.IsArchived)
+                ActiveCount = context.Resources.OwnedBy(UserId).Count(r => !r.IsArchived),
+                ArchivedCount = context.Resources.OwnedBy(UserId).Count(r => r.IsArchived)
             };
             return View(model);
         }
@@ -77,6 +82,8 @@ namespace ResearchOutlineBuilder.Controllers
             }
 
             resource.DateCreated = DateTime.Now;
+            // the signed-in user owns it
+            resource.UserId = User.GetUserId();
             context.Resources.Add(resource);
             context.SaveChanges();
 
@@ -92,7 +99,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Edit(int id, string? returnUrl)
         {
-            var resource = context.Resources.Find(id);
+            var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
 
             ViewBag.Action = "Edit";
@@ -106,7 +113,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditPost(int id, string? returnUrl)
         {
-            var resource = context.Resources.Find(id);
+            var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
 
             if (!await TryUpdateResourceAsync(resource))
@@ -125,7 +132,7 @@ namespace ResearchOutlineBuilder.Controllers
         [HttpGet]
         public IActionResult Archive(int id)
         {
-            var resource = context.Resources
+            var resource = context.Resources.OwnedBy(UserId)
                 .Include(r => r.SectionResources)
                     .ThenInclude(sr => sr.Section)
                     .ThenInclude(s => s.Outline)
@@ -144,7 +151,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult ArchivePost(int id)
         {
-            var resource = context.Resources.Find(id);
+            var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
 
             if (!resource.IsArchived)
@@ -162,7 +169,7 @@ namespace ResearchOutlineBuilder.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Restore(int id)
         {
-            var resource = context.Resources.Find(id);
+            var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
 
             if (resource.IsArchived)

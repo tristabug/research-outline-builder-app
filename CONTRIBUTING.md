@@ -11,6 +11,22 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 | How far along each version is | [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4) and the [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones) page |
 | What has shipped | [Releases](https://github.com/tristabug/research-outline-builder-app/releases) |
 
+## Branches: main and dev
+
+| Branch | What it holds |
+|---|---|
+| `main` | The **released** app: what's deployed, what someone gets when they clone the repo, and what GitHub shows on the repo's page. It only changes at a release (or for an urgent fix to the released version). It's the repo's default branch. |
+| `dev` | Finished, merged work that **hasn't been released yet**. Every issue's branch starts from `dev`, and every pull request goes into `dev`, docs included. |
+
+- **Each issue:** branch from an up-to-date `dev` (`git checkout dev && git pull`), and open the pull request into `dev` (`gh pr create --base dev`, or choose `dev` as the base branch on GitHub).
+- **A release** merges `dev` into `main` (see [Releasing a version](#releasing-a-version)). That's how work reaches `main`, and only then is it deployed.
+- **An urgent fix to the released version:** branch from `main`, open the pull request into `main` with the **`hotfix`** label (until the first release, merge it with the [bypass](#main-branch-guard)), release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
+- **Grading hold (ended 2026-12-08):** `main` was the version submitted for a class until it was graded on 2026-12-08, so nothing went into `main` before then. Releases and fixes can go into `main` again.
+
+The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
+
+"Closes #N" works for pull requests into `dev` through the [Dev branch issues](#dev-branch-issues-action) action. GitHub itself only links a pull request to the issue it closes when the pull request targets the default branch, so the action does it instead: it links the pull request to the issue (shown in the issue's **Development** section and the card's **Linked pull requests**), moves the issue to In Review, and closes it on merge. Creating the branch from the issue (**Development → Create a branch**, or `gh issue develop`) isn't needed: it links only the branch, not the pull request.
+
 ## How the work is organized
 
 ```
@@ -49,16 +65,16 @@ When the current version ships (or is close to shipping), plan the next one:
 
 ## Each sprint
 
-1. **Sprint planning.** Set the `CURRENT_SPRINT` repo variable to the new sprint's name, for example `Sprint 2` (repo **Settings → Secrets and variables → Actions → Variables**), so the [Set current sprint](#set-current-sprint-action) action uses it. Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
+1. **Sprint planning.** Start the sprint: **Actions → Start next sprint → Run workflow** (leave the sprint empty to start the one after the current sprint). It sets the `CURRENT_SPRINT` repo variable, which the [Set current sprint](#set-current-sprint-action) action uses; see [Start next sprint](#start-next-sprint). The next sprint has to exist in the project's **Sprint** field first. Read the sprint's issues and update any tasks or "Done when" checks that no longer fit. If an issue is too big for one pull request, split it into sub-issues: they're added to the project automatically, but set each one's Sprint and milestone by hand, and do the pull requests on the sub-issues. Add the **Sub-issues progress** field to the Sprint Board to see the parent's progress. If the sprint holds too much for two weeks, move the last issues to the next sprint.
 2. **Work one issue at a time,** following [the steps for one issue](#the-steps-for-one-issue). When a decision is made or changed while building, such as a different design or a dropped task, add it to the epic's **Decisions log** and update its Design or Plan to match.
 3. **Sprint review and retrospective.** Post a project status update (on the project page, **Add status update**) covering what got done, what didn't and why, and one thing to do differently next sprint.
 
 ## The steps for one issue
 
-1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within a few minutes. Then create a branch from an up-to-date `main`, named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
+1. **Start.** Move the issue to **In Progress**. If it has no Sprint yet (for example, work outside a version), the [Set current sprint](#set-current-sprint-action) action gives it the current one within about 15 minutes (right away once its pull request opens). Then create a branch from an up-to-date `dev` (see [Branches](#branches-main-and-dev)), named `<type>/<short-description>` (for example `feat/resource-details` or `docs/prototype-readme`).
 2. **Commit.** Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): description`, for example `feat(resources): add Resource Details page`. Types used here: `feat`, `fix`, `docs`, `test`, `refactor`, `style`, `chore`.
-3. **Open a pull request.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The issue moves to **In Review**.
-4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `main`. "Closes #N" closes the issue, which moves it to **Done**.
+3. **Open a pull request into `dev`.** Use the [pull request format](#pull-request-format) below and assign it to yourself. Tick the issue's task checkboxes for the work the pull request completes. The pull request is linked to the issue's **Development** section and the issue moves to **In Review** (the [Dev branch issues](#dev-branch-issues-action) action does both). If the link is missing (for example, "Closes #N" was left out), add "Closes #N" to the description, or link it by hand: on the issue, click the gear next to **Development** and select the pull request. Linking a pull request to an issue that's **already closed** moves it back to In Review (the project's **Pull request linked to issue** workflow does that even for closed issues), so set its Status back to Done afterward. The action never links to closed issues or from merged pull requests, for that reason.
+4. **Review and merge.** Check the "How I tested" list, then merge the pull request into `dev`. "Closes #N" closes the issue (through the [Dev branch issues](#dev-branch-issues-action) action), which moves it to **Done**. The change reaches `main` at the next release.
 
 ### Issue templates and labels
 
@@ -74,6 +90,8 @@ Every issue starts from a template (**New issue** offers no blank issue). The te
 | Epic (one per version) | `epic` | A version's working record (see [How the work is organized](#how-the-work-is-organized)) |
 
 The four type labels (`bug`, `enhancement`, `documentation`, `chore`) can go on any issue, inside a version or outside one: give every issue at least one. They matter most for work outside a version, which has no milestone or epic, so its label is how it's sorted and found.
+
+The **`hotfix`** label goes on a pull request, not an issue: it marks an urgent fix to the released version, the only pull request besides a release that may go into `main` (see [Branches](#branches-main-and-dev)).
 
 ### Issue format
 
@@ -108,22 +126,33 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 
 ## How I tested
 - [x] `dotnet build`: 0 errors, 0 warnings
-- [x] `dotnet test`: all pass (once the test project exists)
+- [x] `dotnet test`: all pass
 - [x] Each manual check, with what happened
 - [x] Docs updated: which files and sections (or "none needed")
 
 Closes #N
 ```
 
+## Errors in the app
+
+Error pages are handled once, for the whole app (see Program.cs, `ErrorController`, and `Models/ErrorPages.cs`). In a controller or page, return `NotFound()`, `BadRequest()`, and the like, with no view of their own: the styled error page is drawn for them, with the right status code. Never build an error view by hand.
+
+- **Someone else's record** returns `NotFound()`, exactly like a record that doesn't exist (see the access rules in the README).
+- **To change what an error says, or add a status code,** edit the list in `Models/ErrorPages.cs`: one line per code.
+- **Never show error details** (exception messages or stack traces) on a page. The 500 and 503 pages show only a reference to find the error in the logs.
+- **Don't catch an exception just to log it.** A crash is logged once, by the error page, with the reference it shows; catch only what you can handle (like a duplicate save that gets a friendly message).
+- **The error page reads no data.** While it's drawn for a crash, the sign-in check and the data takeover skip the database, since the crash may be the database itself. Keep it that way: no database reads in `ErrorController`, its view, or the layout.
+
 ## Releasing a version
 
 When every issue in the milestone is closed:
 
-1. Update the README's **Status** and **Backlog** sections and any screenshots.
-2. Deploy and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-3. Tag `main` and publish a GitHub Release with notes on what's new.
-4. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
-5. Close the milestone.
+1. Update the README's **Status** and **Backlog** sections and any screenshots (a pull request into `dev`, like any other change).
+2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release. Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
+3. Deploy `main` and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+4. Tag `main` and publish a GitHub Release with notes on what's new.
+5. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
+6. Close the milestone.
 
 Versions follow [semantic versioning](https://semver.org/): the minor number goes up for a new feature (v1.1 to v1.2), the patch number for fixes only (v1.1.0 to v1.1.1), and the major number for big changes (v2.0, v3.0).
 
@@ -136,7 +165,7 @@ Work that isn't part of a version's plan (a bug, a docs fix, a chore, a small im
 - **Label:** create it from the matching template, which applies its type label.
 - **No epic, no milestone,** unless it's specific to a version's work (then make it a sub-issue of that version's epic) or has to ship with a particular version (for example, a bug that blocks its release). Milestones stay a measure of one version's feature.
 - **Sprint:** none until it's started, so it waits in the Backlog view under **No milestone**. When you start it (move it to In Progress, or open its pull request), the [Set current sprint](#set-current-sprint-action) action gives it the current sprint, so the sprint records everything done in it. A bug that blocks the current sprint can be added to that sprint right away.
-- **Releases:** it still ships in the next release. **Generate release notes** on the GitHub Release lists every merged pull request, including these.
+- **Releases:** like everything else, it merges into `dev` and ships with the next release, so list it in that release's pull request and notes. An urgent fix to the released version goes into `main` instead (see [Branches](#branches-main-and-dev)).
 
 To drop an idea, close its issue with **Close as not planned**.
 
@@ -155,18 +184,55 @@ The project's built-in workflows (project menu **⋯ → Workflows**) keep the b
 
 **Auto-close issue** is off: moving a card to Done doesn't close its issue. Issues close when their pull request merges, or by closing them directly. Moving an issue to **In Progress** is done by hand when its branch is created. Milestones are never set automatically. Sprints are set only by the action below, and only on issues that don't have one.
 
+### Dev branch issues action
+
+GitHub only links a pull request to the issues it closes ("Closes #N") when the pull request targets the default branch, `main`. Pull requests into `dev` don't get that, so an action ([`.github/workflows/dev-branch-issues.yml`](.github/workflows/dev-branch-issues.yml)) does it instead, reading "Closes #N" from the pull request's description:
+
+| When | What it does |
+|---|---|
+| A pull request into `dev` opens, is edited, or is marked ready for review | While the pull request is open, it's linked to each **open** issue it closes, so it shows in the issue's **Development** section and the card's **Linked pull requests** (drafts too). Unless it's a draft, its open issues in **Todo** or **In Progress** move to **In Review** |
+| It merges | Its open issues get a "Closed by #N" comment and are closed as completed; the **Item closed** workflow moves them to **Done** |
+| It's closed without merging | Nothing changes |
+
+### Main branch guard
+
+`main` only takes a release or an urgent fix, so a check ([`.github/workflows/guard-main.yml`](.github/workflows/guard-main.yml)) runs on every pull request into `main`. It passes when the pull request comes from `dev` (a release) or has the `hotfix` label, and fails otherwise, with a message saying to change the base branch to `dev`. Adding or removing the label runs it again. It needs no secrets.
+
+The check is **required**: a pull request into `main` can't be merged until it passes. It's part of the **Protect main** ruleset (repo **Settings → Rules → Rulesets**), which applies to the default branch, `main`:
+
+| Rule | Effect |
+|---|---|
+| Restrict deletions | `main` can't be deleted |
+| Block force pushes | `main`'s history can't be rewritten |
+| Require a pull request before merging | Every change reaches `main` through a pull request; no direct pushes |
+| Require status checks: `release-or-hotfix` | The Main branch guard must pass before merging |
+
+**Bypass:** repository admins (the repo's owner) can bypass the ruleset, but only when merging a pull request: the pull request's merge box shows an option to bypass the rules and merge. Use it only when the check itself is wrong or stuck, for example an urgent fix into `main` before the first release, since `main` doesn't have the check's workflow yet and the check never reports. It can't be used to push to `main` directly.
+
 ### Set current sprint action
 
 The project's built-in workflows can't set the Sprint field, so a GitHub Action ([`.github/workflows/set-current-sprint.yml`](.github/workflows/set-current-sprint.yml)) does it. It gives an issue the current sprint when work on it starts and it has no Sprint yet. It never changes a Sprint that's already set, and never changes Status.
 
 | When | What it does |
 |---|---|
-| Every 5 minutes | Cards in **In Progress** or **In Review** with no Sprint get the current sprint. Dragging a card to In Progress is enough; it can take a few minutes, or longer when GitHub is busy. |
+| Every 15 minutes | Cards in **In Progress** or **In Review** with no Sprint get the current sprint. Dragging a card to In Progress is enough; it can take up to 15 minutes, or longer when GitHub is busy. Schedules run from `main`, so a change to this one takes effect only when it's released. |
 | A pull request opens, or its description is edited | The issues it closes ("Closes #N") get the current sprint right away, if they have none. |
 | An issue is closed as completed | It gets the current sprint if it has none. Issues closed as not planned are left alone. |
-| By hand | **Actions → Set current sprint → Run workflow** runs the same check as the 5-minute sweep. Tick **dry run** to only see what it would change. |
+| By hand | **Actions → Set current sprint → Run workflow** runs the same check as the 15-minute sweep. Tick **dry run** to only see what it would change. |
 
 It's set up in the repo's **Settings → Secrets and variables → Actions**:
 
-- **`CURRENT_SPRINT`** (variable): the current sprint's name, exactly as it appears in the Sprint field, for example `Sprint 1`. Update it at each sprint planning.
+- **`CURRENT_SPRINT`** (variable): the current sprint's name, exactly as it appears in the Sprint field, for example `Sprint 1`. It's changed at each sprint planning by [Start next sprint](#start-next-sprint).
 - **`PROJECT_TOKEN`** (secret): a classic personal access token with only the `project` scope. The workflow's built-in token can't edit a project owned by a personal account. If the token expires, the action's runs fail with a message saying so: create a new one and replace the secret.
+
+### Start next sprint
+
+Switches `CURRENT_SPRINT` to the next sprint at sprint planning, so the sprint doesn't have to be changed in Settings ([`.github/workflows/start-next-sprint.yml`](.github/workflows/start-next-sprint.yml)). Run it from **Actions → Start next sprint → Run workflow**:
+
+- **Sprint to start:** leave it empty for the option after the current one, in the Sprint field's order, or type a sprint's name to switch to that one (for example to go back a sprint).
+- **Dry run:** only reports what it would change.
+- It stops, without changing anything, if the current sprint is the last option (add the next one to the Sprint field, with its goal, first) or if the typed name isn't a Sprint option.
+
+It needs one more secret besides `PROJECT_TOKEN`: **`VARIABLES_TOKEN`**, a fine-grained personal access token for **this repository only**, with the repository permission **Variables: Read and write** and nothing else. The workflow's own token can't change variables, and adding the broad `repo` scope to `PROJECT_TOKEN` would give it far more access than it needs.
+
+GitHub only shows **Run workflow** for workflows on the default branch, so the button appears once this workflow reaches `main` (at a release, or as a hotfix). Until then, change `CURRENT_SPRINT` in **Settings → Secrets and variables → Actions → Variables**.

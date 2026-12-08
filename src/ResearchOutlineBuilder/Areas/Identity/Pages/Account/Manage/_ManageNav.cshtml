@@ -1,0 +1,7 @@
+@* The account menu, with only the pages this app supports: Profile, Password, and Delete account.
+   Email, two-factor, external logins, and Identity's own personal data pages are turned off. *@
+<ul class="nav nav-pills flex-column">
+    <li class="nav-item"><a class="nav-link @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">Profile</a></li>
+    <li class="nav-item"><a class="nav-link @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">Password</a></li>
+    <li class="nav-item"><a class="nav-link @(ViewData["ActivePage"] as string == "DeleteAccount" ? "active" : null)" id="delete-account-link" asp-page="./DeleteAccount">Delete account</a></li>
+</ul>

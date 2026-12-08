@@ -7,7 +7,7 @@ How the hosted app is set up and how to deploy a new version of it. For running 
 | Part | What it is |
 |---|---|
 | Web app | Azure App Service on Linux, .NET 10 runtime. "Always On" is off, so the app sleeps when idle and the first request after a while takes longer. |
-| Sign-in | App Service authentication with Microsoft sign-in, in front of the whole site. The app itself has no login yet (see the v1.1 milestone). |
+| Sign-in | The app's own accounts (ASP.NET Core Identity), stored in the database. Before v1.1 the app had no login, so App Service authentication with Microsoft sign-in guarded the whole site; the v1.1 release turns it off (see [Releasing v1.1](#releasing-v11-one-time)). |
 | Database | Azure SQL Database, serverless tier, with auto-pause on. After a while with no use the database pauses, and the first connection afterward waits for it to resume (about a minute). The app retries the connection during that time instead of showing the error page. |
 | Connection string | Set on the web app under **Settings → Environment variables → Connection strings**, named `ResearchOutlineContext`. It overrides the one in `appsettings.json`. It's never stored in the repo. |
 | Deploys | By hand, from a Mac or Linux terminal, as a zip of the published app. There's no automatic deploy from GitHub. |
@@ -30,7 +30,7 @@ The real resource names (resource group, web app, SQL server, database) aren't k
 Each time you deploy, paste that block into the terminal first. Every command below uses those variables. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
 ## Deploy a new version
-Deploy after a pull request merges into `main`.
+Deploy only from `main`, after a release merges `dev` into it, or after an urgent fix to the released version (see Branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-main-and-dev)). Work merged into `dev` isn't deployed until it's released.
 
 **1. Get the latest `main`.**
 
@@ -79,7 +79,40 @@ az webapp log deployment list -g "$RG" -n "$APP" --query "[0].received_time" -o 
 
 It should show the time you just deployed.
 
-**7. Check the site.** Open it, sign in, and load My Outlines and the Resource Library. If the database was paused, the first page takes up to a minute or two; it shouldn't show the error page.
+**7. Check the site.** Open it, log in, and load My Outlines and the Resource Library. If the database was paused, the first page takes up to a minute or two; it shouldn't show the error page.
+
+## Releasing v1.1 (one time)
+
+v1.1 adds accounts, so its first deploy has extra steps around the usual ones. Do them in this order.
+
+App Service authentication stays on until your own account exists, because **the first account registered takes over all the existing data** (the outlines and resources from before accounts). While it's on, only you can reach the Register page.
+
+**1. Note the time.** Azure SQL keeps automatic backups, so if a migration goes wrong, the database can be restored to a moment before it (in the portal, the database's **Restore** button).
+
+**2. Apply the v1.1 migrations** (`AddIdentity` and `AddOwners`) to the hosted database, as described in [Database migrations](#database-migrations). Run `dotnet ef migrations list` with the same `--project` and `--connection` first: those two should show as `(Pending)`, and nothing else should. The site keeps working on the old code in the meantime, since the migrations only add tables and empty columns.
+
+**3. Deploy `main`**, following [Deploy a new version](#deploy-a-new-version) (step 2 is already done).
+
+**4. Register your account.** Open the site and sign in with Microsoft as before, then choose **Register** in the app's navbar and create your account. My Outlines and the Resource Library should list all the existing outlines and resources: they're yours now.
+
+**5. Turn off App Service authentication.**
+
+```bash
+az webapp auth update -g "$RG" -n "$APP" --enabled false
+az webapp auth show -g "$RG" -n "$APP" --query enabled -o tsv     # false
+```
+
+This leaves the Microsoft sign-in settings in place, only off, so it can be turned back on with `--enabled true`.
+
+**6. Check it signed out.** In a private browser window, open the site: it should go straight to the app's Log in page, with no Microsoft sign-in first. Log in with your account and check your data is there. From now on anyone with the link can register, and their account starts empty.
+
+**7. Keep the app's logs,** so an error page's reference can be looked up later (see [Watching the logs](#watching-the-logs)):
+
+```bash
+az webapp log config -g "$RG" -n "$APP" --docker-container-logging filesystem
+```
+
+**8. Update `docs/DEPLOYMENT.local.md`:** the Sign-in row, which account owns the hosted data, and that container logging is on.
 
 ## Watching the logs
 
@@ -88,6 +121,21 @@ az webapp log tail -g "$RG" -n "$APP"
 ```
 
 When the database is resuming, lines like *"A transient exception occurred during execution. The operation will be retried after …"* are expected: that's the app waiting for it. Press Ctrl+C to stop.
+
+**Finding an error page's reference.** The 500 and 503 error pages show a reference, like `00-4bf92f…-00`. The app logs each of those errors once, with the same reference and the full error:
+
+```
+Error 500 on GET /outlines/3. Reference: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00
+```
+
+While it's happening, it shows in `az webapp log tail`. For one that already happened, container logging has to be on (step 7 of [Releasing v1.1](#releasing-v11-one-time)); then download the recent logs and search them for the reference:
+
+```bash
+az webapp log download -g "$RG" -n "$APP" --log-file ~/Desktop/rob-logs.zip
+unzip -oq ~/Desktop/rob-logs.zip -d ~/Desktop/rob-logs && grep -r "<reference>" ~/Desktop/rob-logs
+```
+
+Delete the downloaded logs when you're done: they hold the full error details the page leaves out.
 
 ## Checking the database
 
@@ -115,6 +163,8 @@ The app doesn't apply migrations when it starts. To apply new ones to the hosted
 
 ## If something goes wrong
 
-- **Error page right after a deploy:** watch the logs while you load a page to see the exception.
+- **Error page right after a deploy:** watch the logs while you load a page to see the exception, or look up the page's reference (see [Watching the logs](#watching-the-logs)).
+- **"The database isn't available right now" (503):** the database didn't answer even after the app waited about 2 minutes. Check its status (see [Checking the database](#checking-the-database)); if it's `Resuming`, wait and reload. If it stays unavailable, check [Azure status](https://azure.status.microsoft/) and the database in the portal.
 - **A deploy broke the site:** check out the last good commit, then publish, zip, and deploy it the same way.
 - **The deploy command fails with a sign-in error:** run `az login` again.
+- **Locked out of the app** ("Too many wrong passwords"): wait 5 minutes and log in with the right password. There's no password reset, since the app can't send email, so keep your password somewhere safe.

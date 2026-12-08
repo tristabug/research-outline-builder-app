@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;    // for ValidateNever
 
 namespace ResearchOutlineBuilder.Models
 {
@@ -18,7 +19,14 @@ namespace ResearchOutlineBuilder.Models
         // updated whenever anything in the outline changes
         public DateTime DateModified { get; set; } = DateTime.Now;
 
-        // navigation property
+        // the account that owns this outline; set by the app, never by a posted form.
+        // Empty only for outlines from before accounts (sample data, or a database made
+        // before v1.1) until the first account claims them (see OwnerlessDataClaim).
+        public string? UserId { get; set; }
+
+        // navigation properties
+        [ValidateNever]
+        public ApplicationUser? User { get; set; }
         public ICollection<Section> Sections { get; set; } = new List<Section>();
     }
 }

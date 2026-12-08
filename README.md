@@ -21,10 +21,11 @@ Researchers collect sources way before they start writing, and it's easy to lose
 
 ## Data Model
 
-Three main pieces:
+The main pieces:
 
 - **Outline** – the paper itself
 - **Section** – ordered pieces of the outline, each with the resources attached to it
+- **Account** – a person who uses the app; each outline and each resource belongs to one account
 - **Resource** – a source in the Resource Library, with a type field (journal article, news article, media, or placeholder), since each type needs different info attached (author/year/DOI for a journal article vs. a short note for a placeholder). A resource can be attached to many sections.
 
 Resources also keep a change log. The full tables and rules are in [Pages & Data](#pages--data) below.
@@ -44,11 +45,15 @@ Zotero and Mendeley manage sources but aren't built around an outline. Scrivener
 
 ## Pages & Data
 
-This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. The first version is a single-user app with no login.
+This section plans out what pages the app has, what the user enters and sees on each one, and what gets stored. Everyone has their own account and sees only their own outlines and resources (see Register and Log in below). Accounts came in v1.1; the first version had no login.
 
-Resources live in a shared **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of outlines. Resources are never deleted. Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
+Each account has its own outlines and its own **Resource Library**, separate from any one outline. The same resource can be attached to many sections, across any number of your outlines. Resources are never deleted (except when you delete your whole account). Instead they can be archived, which keeps them in every outline that already uses them but takes them off the list of resources you can add to a section. An archived resource can be restored at any time. Resources can be edited, and edits show up everywhere the resource is used. Every change is recorded in the resource's change log.
 
 ### Pages
+
+Every page needs you to be signed in, except Register, Log in, Privacy, and the error page. If you're signed out, any other page sends you to Log in, then back to the page you asked for. The navbar only shows My Outlines and Resource Library when you're signed in.
+
+**Every page shows and changes only your own data.** Lists, counts, and searches only include your outlines and resources, and opening or changing someone else's outline, section, resource, or link (for example by typing its number into the address) shows Not Found, exactly as if it didn't exist.
 
 **1. My Outlines (home page)**
 - **Shows:** a list of your outlines with the title, description, number of sections, and when each one was last updated
@@ -76,7 +81,7 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 - New sections are added at the bottom of the outline and can be moved from there
 
 **5. Add Resource to Section**
-- **Shows:** the active (not archived) resources in the library, which can be filtered by type or searched by title. Resources already in this section aren't listed.
+- **Shows:** the active (not archived) resources in your library, which can be filtered by type or searched by title. Resources already in this section aren't listed. Only your own resources can be added to your sections.
 - **Inputs:**
   - the resource to add
   - Notes for this section (optional), for how you plan to use the resource in this part of the paper
@@ -84,7 +89,7 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 - **After saving:** goes back to the Outline View with the resource listed under its section
 
 **6. Resource Library**
-- **Shows:** every resource with its type, title, the start of its description, and how many sections use it. A filter switches between active and archived resources.
+- **Shows:** every resource in your library with its type, title, the start of its description, and how many of your sections use it. A filter switches between active and archived resources, and the counts on it are only your own.
 - **User can:** create, view, or edit a resource, archive an active resource, and restore an archived one. There is no delete option.
 - Restoring happens right away with a Restore button (no confirmation page), since it doesn't remove anything
 
@@ -115,6 +120,31 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 **11. Delete Confirmation** (outline or section)
 - Asks "Are you sure?" before deleting. Deleting a section removes its links to resources, and deleting an outline removes its sections and their links. The resources themselves are never deleted and stay in the Resource Library.
 
+**12. Register** (`/identity/account/register`)
+- **Inputs:** Email (required, one account per email), Password and Confirm password (at least 8 characters, with an uppercase letter, a lowercase letter, and a number)
+- **After registering:** you're signed in and go to My Outlines
+- Linked from **Register** in the navbar when you're signed out
+
+**13. Log in** (`/identity/account/login`)
+- **Inputs:** Email, Password, Remember me
+- **After logging in:** goes back to the page that sent you to Log in, or My Outlines
+- **Log out** is in the navbar when you're signed in, next to your email, which opens your account settings (change your password, or delete your account). Logging out goes back to Log in.
+- There's no "forgot password" option: the app doesn't send email. Keep your password somewhere safe.
+- **Lockout:** 5 wrong passwords in a row lock the account for 5 minutes, so a password can't be guessed by trying again and again. While it's locked, Log in says "Too many wrong passwords. Try again in a few minutes." and refuses even the right password. It unlocks on its own, and logging in with the right password before the limit resets the count. Changing your password and deleting your account (which also ask for your password) need you to be signed in already, so they don't count toward it.
+
+**14. Delete account** (account settings, `/identity/account/manage/deleteaccount`)
+- **Shows:** a warning with how many outlines (and their sections) and resources, including archived ones, will be deleted
+- **Inputs:** your password, to confirm
+- **After deleting:** the account and everything it owns are gone for good, you're signed out (in every browser, not only this one), and you're on Log in with a message saying what was deleted. The wrong password deletes nothing.
+
+**15. Error pages** (any address that goes wrong)
+- **Shows:** the status code, a title, and a short message, in the app's own layout, with links to My Outlines and the Resource Library (or Log in, when you're signed out). The address in the browser stays the one you asked for, and the response keeps its real status code.
+- **404, We couldn't find that page:** a wrong address (including opening a button-only address, like an arrow button's, directly), a record that was deleted, or someone else's record. These look exactly the same, so the page never shows whether a record exists.
+- **400, That didn't go through:** usually a form left open so long it expired. Go back, reload, and try again; nothing was saved.
+- **500, Something went wrong on our end:** a crash, with a reference, and never any details of the error. The crash is logged once with the same reference, so it can be found in the logs (see [DEPLOYMENT.md](docs/DEPLOYMENT.md#watching-the-logs)). When running locally (Development), the detailed exception page shows instead.
+- **503, The database isn't available right now:** the database didn't answer even after the app waited about 2 minutes for it (usually the hosted database taking unusually long to start up after a quiet spell). Wait a minute and reload; the page tells browsers to try again after 60 seconds. It works even when you're signed in, though checking a sign-in normally reads the database. Also logged with its reference. Like the 500, it shows only when not running locally.
+- Any other error code gets a general "Something went wrong" page. Open to everyone, signed in or not; signed-out visitors to an app page still go to Log in first.
+
 ### Data
 
 **Outline**
@@ -125,6 +155,7 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 | Description | string | optional |
 | DateCreated | DateTime | set automatically |
 | DateModified | DateTime | updated whenever anything in the outline changes |
+| UserId | string? | the account that owns it (foreign key to AspNetUsers); set to the signed-in user when created, never from a form. Empty only for records from before accounts, until the first account claims them |
 
 **Section**
 | Field | Type | Rules |
@@ -145,6 +176,7 @@ Resources live in a shared **Resource Library**, separate from any one outline. 
 | IsArchived | bool | defaults to false; archived resources can't be added to sections until restored |
 | DateCreated | DateTime | set automatically |
 | DateArchived | DateTime? | set when the resource is archived, cleared when it's restored |
+| UserId | string? | the account that owns it (foreign key to AspNetUsers); set to the signed-in user when created, never from a form. Empty only for records from before accounts, until the first account claims them |
 
 **Extra fields for each resource type**
 | Type | Fields |
@@ -207,10 +239,17 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - Editing a resource updates it everywhere it's used.
 - The change log can only be added to. Its rows (including field and usage rows) can't be edited or deleted. Deleting an outline or section only clears the OutlineId or SectionId on its usage rows; the copied title and name stay.
 - Resources are never deleted. The app has no delete option for them, and the database is set up so that deleting a section or outline can't remove a resource row.
+- The one exception is deleting your account, which deletes everything the account owns, in one transaction, in this order: its section-resource links, sections, outlines, resources (archived ones too), then the account. The database enforces that order: a link blocks deleting its resource, and an account can't be deleted while it owns records. Records are always deleted, never left without an owner, since the first account takes over records with no owner.
 - Deleting a section deletes its SectionResource links. Deleting an outline deletes its sections and their links.
 - Archiving a resource sets IsArchived to true. Its existing SectionResource links stay as they are, so outlines that already use it don't change.
 - Archived resources are left out of the list on the Add Resource to Section page.
 - Restoring a resource sets IsArchived back to false and clears DateArchived. It can then be added to sections again, and its existing links are unchanged.
+
+**Accounts:** stored by ASP.NET Core Identity in its own tables in the same database (AspNetUsers for accounts, plus AspNetRoles, AspNetUserClaims, AspNetUserLogins, AspNetUserTokens, AspNetUserRoles, and AspNetRoleClaims). The app's account class is `ApplicationUser`, which adds a DateCreated (when the account was registered). Passwords are stored only as hashes. AspNetUsers also counts wrong passwords in a row (AccessFailedCount) and records when a lockout ends (LockoutEnd). The app checks a signed-in browser's account on every page load, so if an account is deleted or its password is changed, every other browser signed in to it is signed out at its next page load.
+
+**Owners:** every outline and every resource belongs to one account (UserId). Sections and section-resource links don't need their own: they belong to an outline. Accounts can't be deleted while they own records.
+
+**The first account takes over data with no owner.** Records from before accounts existed (the sample data, or a database made before v1.1) have no owner. The first account on the database (the oldest DateCreated; if two match, the lower Id) takes them over the next time it's seen signed in, whether it just registered, logged in, or was already signed in. Accounts that existed before owners were added get the time of that migration as their DateCreated. Once nothing is ownerless, the app stops checking until it restarts.
 
 **Storage plan:** all four resource types go in one Resources table, with a column that records each row's type. Entity Framework Core supports this directly (it's called table-per-hierarchy). The SectionResource table connects sections and resources, and an outline can be loaded with all its sections and their resources in one query.
 
@@ -223,11 +262,10 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 ### Not in the first version
 - Mendeley import and Word export (stretch goals, listed under Planned Integrations above)
 - Drag-and-drop reordering (arrow buttons come first)
-- User accounts and login
 
 ## Wireframes and Screenshots
 
-Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data). The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
+Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data), then a screenshot of the Log in page. The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
 
 ### Outline View
 
@@ -265,14 +303,23 @@ Every resource in one place, with separate active and archived views. Resources 
 
 ![Resource Library in the prototype](docs/screenshots/resource-library.png)
 
+### Log in
+
+Where a signed-out visitor lands, from any page. New visitors choose **Register** to create an account. There's no wireframe for this page: it's ASP.NET Core Identity's built-in Log in page, changed to use the app's layout and to leave out the options the app doesn't support (like "forgot password").
+
+![Log in page](docs/screenshots/log-in.png)
+
 ## Status
 
-Working prototype. The core outline and resource features from the [Pages & Data](#pages--data) plan are built:
+Working prototype with accounts. These features from the [Pages & Data](#pages--data) plan are built:
 
 - My Outlines, Create / Edit Outline, and the Outline View, with sections that can be added, edited, deleted, and moved up or down
 - The Resource Library with all four resource types: create (choose the type, then fill in its fields), edit, archive, and restore
 - Add Resource to Section, including creating a new resource and coming back with it selected
 - Validation for required fields, years, DOIs, and URLs, and sample data to try everything out
+- Accounts (v1.1): Register, Log in, Log out, change your password, and delete your account. Every page except Log in, Register, and Privacy needs you to be signed in, and everyone sees and changes only their own outlines and resources.
+- Error pages in the app's own layout for every error, such as a page that isn't found or a form that expired
+- Automated tests for the access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
 
 Not built yet: the Resource Details page and the resource change log. See the [Backlog](#backlog).
 
@@ -315,6 +362,8 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core 10, SQL Server, and
    dotnet run
    ```
 
+5. The first time, choose **Register** in the navbar and create an account. The first account on the database takes over the sample data (and anything made before accounts existed), so register your own account first.
+
 After restarting your computer, start Docker Desktop and then the container (`docker start research-outline-sql`) before running the app.
 
 ### Windows (LocalDB)
@@ -335,11 +384,59 @@ On Windows the app uses SQL Server LocalDB, so there's no Docker and no settings
 
 3. Run the app with `dotnet run`, or open `ResearchOutlineBuilder.slnx` in Visual Studio and press **F5**.
 
+4. The first time, choose **Register** in the navbar and create an account. The first account on the database takes over the sample data (and anything made before accounts existed), so register your own account first.
+
 Docker also works on Windows: follow the macOS / Linux steps in PowerShell, but put the `docker run` command on one line or end its first line with a backtick (`` ` ``) instead of `\`.
+
+### Running the Tests
+
+From the repo root:
+
+```bash
+dotnet test
+```
+
+The tests are in `tests/ResearchOutlineBuilder.Tests` (xUnit). They don't need Docker, LocalDB, or your local database: each test gets its own **SQLite in-memory** database, built from the app's model with the same sample data, and thrown away when the test ends. The whole suite runs in about 30 seconds.
+
+Most tests call a controller directly, as a signed-in user. Rules that live outside the controllers (the sign-in requirement, the first account taking over data, and the error pages) are tested through **the whole app running in memory** (`TestApp`, ASP.NET Core's `WebApplicationFactory`), with the same middleware, routing, and pages, on the test's SQLite database.
+
+One difference from SQL Server to keep in mind when writing tests: SQLite's text search (`Contains`) matches upper and lower case exactly, while SQL Server ignores case. Tests that search use the same case as the data.
+
+What they cover so far:
+- the sample data a new database starts with
+- the account rules: password length, uppercase, lowercase, and number; one account per email, whatever its case
+- **lockout**, through the whole app: 5 wrong passwords lock the account and even the right password is then refused, fewer just say "Invalid login attempt", the right password before the limit resets the count, another account isn't affected, the lockout ends on its own, an email with no account is always just invalid, and Identity's separate Lockout page stays turned off
+- the test helpers: two separate accounts, each owning its own outline, section, resource, and link between them
+- **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
+- **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
+- **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
+- **deleting an account**: it deletes the account and everything it owns (archived resources and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
+- **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, an expired form, and opening a button-only address each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, and is logged once with that reference, while Development still shows the detailed exception page; **the database not answering** (even after the retries) shows the 503 page with Retry-After, logged with its reference, when signed out, when signed in, and before the sample data is taken over, and the app works again once the database answers
+- owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
+- the first account taking over data with no owner: the first account (including one made before owners existed) claims it, a later account doesn't, records that already have an owner are left alone, a tie goes to the lower Id, and claiming twice changes nothing; and through the whole app, registering the first account and loading a page gives it the sample data
+
+### Backing Up the Database
+
+Back up your local database before applying new migrations (`dotnet ef database update` after pulling changes), so you can go back if something goes wrong. Replace `<your password>` with your `sa` password.
+
+macOS / Linux (Docker):
+
+```bash
+docker exec research-outline-sql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<your password>" -C \
+  -Q "BACKUP DATABASE [ResearchOutlineBuilder] TO DISK = N'/var/opt/mssql/data/ResearchOutlineBuilder.bak' WITH INIT"
+```
+
+Windows (LocalDB), in PowerShell (`sqlcmd` comes with Visual Studio's SQL Server tools, or [install it](https://learn.microsoft.com/sql/tools/sqlcmd/sqlcmd-utility)):
+
+```powershell
+sqlcmd -S "(localdb)\mssqllocaldb" -Q "BACKUP DATABASE [ResearchOutlineBuilder] TO DISK = N'$env:USERPROFILE\ResearchOutlineBuilder.bak' WITH INIT"
+```
+
+Each backup replaces the last one. To restore it, stop the app, then run the same command with `RESTORE DATABASE [ResearchOutlineBuilder] FROM DISK = N'…' WITH REPLACE` in place of `BACKUP DATABASE … WITH INIT`.
 
 ### Starting Over
 
-To reset the database to the sample data, run these from `src/ResearchOutlineBuilder`:
+To reset the database to the sample data, stop the app, then run these from `src/ResearchOutlineBuilder`. This also deletes every account, so you'll register again afterward (the first account takes over the sample data again):
 
 ```bash
 dotnet ef database drop -f
@@ -350,13 +447,24 @@ dotnet ef database update
 
 ```
 src/ResearchOutlineBuilder/
-  Controllers/           Outline, Section, SectionResource (links), Resource
-  Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types
+  Areas/Identity/Pages/  the Log in (with lockout) and Register pages and the account menu, changed from Identity's
+                         built-in versions, and the Delete account page
+  Controllers/           Outline, Section, SectionResource (links), Resource, Home (Privacy), Error (the one error page)
+  Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types, ApplicationUser (accounts)
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
   Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
+  Models/AccountRules.cs password and email rules for accounts, shared with the tests
+  Models/ErrorPages.cs   what the error page says for each status code
   Migrations/            EF Core migrations
   Views/                 Razor views for each controller
+tests/ResearchOutlineBuilder.Tests/
+  Support/               TestDatabase (an in-memory SQLite database, accounts, two users with their own data,
+                         and a snapshot of all the data), SignedInAs and WithForm (make a controller act for a
+                         signed-in user posting a form), and TestApp (the whole app in memory on that database,
+                         as Development unless a test asks for Production), TestLog (what the app logs), and
+                         DatabaseSwitch (makes the database stop answering)
+  *Tests.cs              the tests, one file per area
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed
   wireframes/            draw.io wireframes
@@ -372,14 +480,16 @@ Upcoming work is planned in versions and tracked on GitHub. [CONTRIBUTING.md](CO
 - [Milestone Progress](https://github.com/users/tristabug/projects/6/views/4): each version's issues by status
 - [Milestones](https://github.com/tristabug/research-outline-builder-app/milestones): percent complete for each version
 
-Planned versions, in order:
+Versions, in order:
 
-- **[v1.1: Accounts & Login](https://github.com/tristabug/research-outline-builder-app/milestone/4)**, so each person has their own outlines and Resource Library
+- **[v1.1: Accounts & Login](https://github.com/tristabug/research-outline-builder-app/milestone/4)** (released), so each person has their own outlines and Resource Library
 - **[v1.2: Change Log & Resource Details](https://github.com/tristabug/research-outline-builder-app/milestone/1)**
   - Record every create, edit, archive, and restore in a change log (the ResourceChange tables in the plan)
   - A Resource Details page with all of a resource's fields, where it's used, and its change log, plus a View button in the Resource Library
   - Automated tests covering the change log, controllers, and validation rules
-- **[v1.3: Drag-and-drop reordering](https://github.com/tristabug/research-outline-builder-app/milestone/2)** of sections, alongside the up/down arrows
+- **[v1.3: Drag-and-drop & Draft Saving](https://github.com/tristabug/research-outline-builder-app/milestone/2)**
+  - Drag-and-drop reordering of sections, alongside the up/down arrows
+  - Keep what you typed in a form if you're signed out partway through it, and bring it back after logging in
 - **[v2.0: Word export](https://github.com/tristabug/research-outline-builder-app/milestone/3)** of an outline as a starting draft (see [Planned Integrations](#planned-integrations-stretch-goals))
 - **[v3.0: Mendeley import](https://github.com/tristabug/research-outline-builder-app/milestone/5)** into the Resource Library (see [Planned Integrations](#planned-integrations-stretch-goals)). This comes after login so each user connects their own Mendeley account.
 
