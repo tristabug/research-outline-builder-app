@@ -7,7 +7,7 @@ How the hosted app is set up and how to deploy a new version of it. For running 
 | Part | What it is |
 |---|---|
 | Web app | Azure App Service on Linux, .NET 10 runtime. "Always On" is off, so the app sleeps when idle and the first request after a while takes longer. |
-| Sign-in | The app's own accounts (ASP.NET Core Identity), stored in the database. Before v1.1 the app had no login, so App Service authentication with Microsoft sign-in guarded the whole site; the v1.1 release turns it off (see [Releasing v1.1](#releasing-v11-one-time)). |
+| Sign-in | The app's own accounts (ASP.NET Core Identity), stored in the database. Before v1.1 the app had no login, so App Service authentication with Microsoft sign-in guarded the whole site; it was turned off at the v1.1 release on 2026-12-08 (see [Releasing v1.1](#releasing-v11-one-time-done-2026-12-08)). |
 | Database | Azure SQL Database, serverless tier, with auto-pause on. After a while with no use the database pauses, and the first connection afterward waits for it to resume (about a minute). The app retries the connection during that time instead of showing the error page. |
 | Connection string | Set on the web app under **Settings → Environment variables → Connection strings**, named `ResearchOutlineContext`. It overrides the one in `appsettings.json`. It's never stored in the repo. |
 | Deploys | By hand, from a Mac or Linux terminal, as a zip of the published app. There's no automatic deploy from GitHub. |
@@ -27,7 +27,7 @@ The real resource names (resource group, web app, SQL server, database) aren't k
    export SQL_DB="<database name>"
    ```
 
-Each time you deploy, paste that block into the terminal first. Every command below uses those variables. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
+Each time you deploy, paste that block into the terminal first. Every command below uses those variables. The commands have no comments on the same line, because zsh (the macOS terminal) passes a pasted `# comment` to the command as arguments. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
 ## Deploy a new version
 Deploy only from `main`, after a release merges `dev` into it, or after an urgent fix to the released version (see Branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-main-and-dev)). Work merged into `dev` isn't deployed until it's released.
@@ -38,8 +38,10 @@ Deploy only from `main`, after a release merges `dev` into it, or after an urgen
 cd <path to>/research-outline-builder-app
 git checkout main
 git pull
-git log --oneline -1          # the merge you mean to deploy
+git log --oneline -1
 ```
+
+The last command shows the merge you're about to deploy.
 
 **2. Check for new migrations.** If the merge added a migration under `src/ResearchOutlineBuilder/Migrations/`, the hosted database needs it too. Apply it before deploying (see [Database migrations](#database-migrations)), or the new code will expect tables or columns that aren't there yet.
 
@@ -81,7 +83,9 @@ It should show the time you just deployed.
 
 **7. Check the site.** Open it, log in, and load My Outlines and the Resource Library. If the database was paused, the first page takes up to a minute or two; it shouldn't show the error page.
 
-## Releasing v1.1 (one time)
+## Releasing v1.1 (one time, done 2026-12-08)
+
+**Done:** v1.1.0 was deployed this way on 2026-12-08. These steps are kept as a record, and for setting up another copy of the hosted app from a database made before v1.1.
 
 v1.1 adds accounts, so its first deploy has extra steps around the usual ones. Do them in this order.
 
@@ -95,18 +99,21 @@ App Service authentication stays on until your own account exists, because **the
 
 **4. Register your account.** Open the site and sign in with Microsoft as before, then choose **Register** in the app's navbar and create your account. My Outlines and the Resource Library should list all the existing outlines and resources: they're yours now.
 
-**5. Turn off App Service authentication.**
+**5. Turn off App Service authentication**, in the Azure portal. (`az webapp auth update --enabled false` was rejected with *Bad Request* on 2026-12-08, so use the portal.)
+
+1. Open the web app, then **Settings → Authentication**.
+2. Under **Authentication settings**, choose **Edit** next to App Service authentication.
+3. Set **App Service authentication** to **Disabled**, and save.
+
+This leaves the Microsoft sign-in settings in place, only off, so it can be turned back on the same way. Check it from the terminal; it should print `false`:
 
 ```bash
-az webapp auth update -g "$RG" -n "$APP" --enabled false
-az webapp auth show -g "$RG" -n "$APP" --query enabled -o tsv     # false
+az webapp auth show -g "$RG" -n "$APP" --query enabled -o tsv
 ```
-
-This leaves the Microsoft sign-in settings in place, only off, so it can be turned back on with `--enabled true`.
 
 **6. Check it signed out.** In a private browser window, open the site: it should go straight to the app's Log in page, with no Microsoft sign-in first. Log in with your account and check your data is there. From now on anyone with the link can register, and their account starts empty.
 
-**7. Keep the app's logs,** so an error page's reference can be looked up later (see [Watching the logs](#watching-the-logs)):
+**7. Keep the app's logs,** so an error page's reference can be looked up later. This keeps 3 days of the app's output, up to 100 MB (see [Watching the logs](#watching-the-logs)):
 
 ```bash
 az webapp log config -g "$RG" -n "$APP" --docker-container-logging filesystem
@@ -128,7 +135,7 @@ When the database is resuming, lines like *"A transient exception occurred durin
 Error 500 on GET /outlines/3. Reference: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00
 ```
 
-While it's happening, it shows in `az webapp log tail`. For one that already happened, container logging has to be on (step 7 of [Releasing v1.1](#releasing-v11-one-time)); then download the recent logs and search them for the reference:
+While it's happening, it shows in `az webapp log tail`. For one that already happened, container logging has to be on (step 7 of [Releasing v1.1](#releasing-v11-one-time-done-2026-12-08)); then download the recent logs and search them for the reference:
 
 ```bash
 az webapp log download -g "$RG" -n "$APP" --log-file ~/Desktop/rob-logs.zip
@@ -140,9 +147,10 @@ Delete the downloaded logs when you're done: they hold the full error details th
 ## Checking the database
 
 ```bash
-# Paused, Resuming, or Online
 az sql db show -g "$RG" -s "$SQL_SERVER" -n "$SQL_DB" --query status -o tsv
 ```
+
+It prints `Paused`, `Resuming`, or `Online`.
 
 To test the auto-pause retry, leave the site unused until the status is `Paused`, then load a page. Starting the app doesn't touch the database, so a fresh deploy doesn't wake it.
 
@@ -151,15 +159,25 @@ To test the auto-pause retry, leave the site unused until the status is `Paused`
 The app doesn't apply migrations when it starts. To apply new ones to the hosted database, run the EF Core tools from your machine against it:
 
 1. In the Azure portal, under the SQL server's **Security → Networking**, add your current IP address to the firewall rules, and save.
-2. Run the migration, passing the hosted connection string (copy it from the web app's connection strings; don't save it in a file):
+2. Read the hosted connection string from the web app into a variable. It's never shown on screen or saved in a file:
 
    ```bash
-   dotnet ef database update \
-     --project src/ResearchOutlineBuilder \
-     --connection "<hosted connection string>"
+   CONN=$(az webapp config connection-string list -g "$RG" -n "$APP" --query "[?name=='ResearchOutlineContext'].value | [0]" -o tsv)
    ```
 
-3. Remove your IP address from the firewall rules when you're done.
+3. List the migrations. The new ones show `(Pending)`; check they're the ones you expect. If the database was paused, the first try logs error **40613** while it wakes up, then carries on.
+
+   ```bash
+   dotnet ef migrations list --project src/ResearchOutlineBuilder --connection "$CONN"
+   ```
+
+4. Apply them. It ends with `Done.`; list them again to check none are pending.
+
+   ```bash
+   dotnet ef database update --project src/ResearchOutlineBuilder --connection "$CONN"
+   ```
+
+5. Clean up: `unset CONN`, and remove your IP address from the firewall rules (in the portal, or with `az sql server firewall-rule delete -g "$RG" -s "$SQL_SERVER" -n "<rule name>"`).
 
 ## If something goes wrong
 
