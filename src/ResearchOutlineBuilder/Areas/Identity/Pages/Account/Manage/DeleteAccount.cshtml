@@ -14,7 +14,7 @@
             <p><strong>This deletes your account and everything in it, for good.</strong> It can't be undone.</p>
             <ul class="mb-0">
                 <li>@DeleteAccountModel.Count(Model.Owned.Outlines, "outline"), with @DeleteAccountModel.Count(Model.Owned.Sections, "section")</li>
-                <li>@DeleteAccountModel.Count(Model.Owned.Resources, "resource") in your Resource Library, including archived ones</li>
+                <li>@DeleteAccountModel.Count(Model.Owned.Resources, "resource") in your Resource Library, including archived ones, and their change history</li>
             </ul>
         </div>
         <form id="delete-account" method="post">

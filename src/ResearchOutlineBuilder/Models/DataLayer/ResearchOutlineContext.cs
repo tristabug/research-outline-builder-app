@@ -16,6 +16,11 @@ namespace ResearchOutlineBuilder.Models
         public DbSet<Resource> Resources { get; set; } = null!;
         public DbSet<SectionResource> SectionResources { get; set; } = null!;
 
+        // the change log (add-only; see ResourceChange)
+        public DbSet<ResourceChange> ResourceChanges { get; set; } = null!;
+        public DbSet<ResourceChangeField> ResourceChangeFields { get; set; } = null!;
+        public DbSet<ResourceChangeUsage> ResourceChangeUsages { get; set; } = null!;
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // configure the Identity tables first
@@ -30,6 +35,9 @@ namespace ResearchOutlineBuilder.Models
             modelBuilder.ApplyConfiguration(new ConfigureMedia());
             modelBuilder.ApplyConfiguration(new ConfigurePlaceholders());
             modelBuilder.ApplyConfiguration(new ConfigureSectionResources());
+            modelBuilder.ApplyConfiguration(new ConfigureResourceChanges());
+            modelBuilder.ApplyConfiguration(new ConfigureResourceChangeFields());
+            modelBuilder.ApplyConfiguration(new ConfigureResourceChangeUsages());
         }
     }
 }

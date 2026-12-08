@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ResearchOutlineBuilder.Models;
 using ResearchOutlineBuilder.Tests.Support;
 
 namespace ResearchOutlineBuilder.Tests;
@@ -27,6 +28,17 @@ public class TestDatabaseTests
         // each owns their own records
         Assert.Equal(alice.User.Id, aliceOutline.UserId);
         Assert.Equal(bob.User.Id, (await context.Resources.FindAsync(bob.ResourceId))!.UserId);
+
+        // each resource has a change log entry: an edit with one field row and one usage row,
+        // pointing at the owner's own outline and section
+        var change = await context.ResourceChanges.Include(c => c.Fields).Include(c => c.Usages)
+            .SingleAsync(c => c.ResourceChangeId == alice.ChangeId);
+        Assert.Equal(alice.ResourceId, change.ResourceId);
+        Assert.Equal(ResourceChangeAction.Edited, change.Action);
+        Assert.Equal("Title", Assert.Single(change.Fields).FieldName);
+        var usage = Assert.Single(change.Usages);
+        Assert.Equal((alice.OutlineId, alice.SectionId), (usage.OutlineId, usage.SectionId));
+        Assert.Equal(("Alice's outline", "Alice's section"), (usage.OutlineTitle, usage.SectionName));
     }
 
     [Fact]
