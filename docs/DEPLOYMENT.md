@@ -167,3 +167,4 @@ The app doesn't apply migrations when it starts. To apply new ones to the hosted
 - **"The database isn't available right now" (503):** the database didn't answer even after the app waited about 2 minutes. Check its status (see [Checking the database](#checking-the-database)); if it's `Resuming`, wait and reload. If it stays unavailable, check [Azure status](https://azure.status.microsoft/) and the database in the portal.
 - **A deploy broke the site:** check out the last good commit, then publish, zip, and deploy it the same way.
 - **The deploy command fails with a sign-in error:** run `az login` again.
+- **Locked out of the app** ("Too many wrong passwords"): wait 5 minutes and log in with the right password. There's no password reset, since the app can't send email, so keep your password somewhere safe.

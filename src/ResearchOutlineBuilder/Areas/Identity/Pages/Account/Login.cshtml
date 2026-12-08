@@ -1,7 +1,8 @@
 @page
-@model LoginModel
+@model ResearchOutlineBuilder.Areas.Identity.Pages.Account.LoginModel
 @* Identity's Log in page, without the links to pages this app turns off
-   (forgot password, resend confirmation email, and external logins). *@
+   (forgot password, resend confirmation email, and external logins), and with
+   lockout after too many wrong passwords (Login.cshtml.cs). *@
 @{
     ViewData["Title"] = "Log in";
 }

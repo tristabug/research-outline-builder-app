@@ -90,13 +90,14 @@ app.UseHttpsRedirection();
 app.UseRouting();
 
 // Identity's built-in UI includes pages this app can't support: anything that sends email
-// (there's no email sender), external logins, two-factor sign-in, and personal-data downloads.
+// (there's no email sender), external logins, two-factor sign-in, and personal-data downloads,
+// plus its separate Lockout page (the Log in page shows the lockout message itself).
 // They return Not Found (the error page), and the Log in, Register, and account pages don't link to them.
 string[] unsupportedIdentityPages =
 [
     "ForgotPassword", "ForgotPasswordConfirmation", "ResetPassword", "ResetPasswordConfirmation",
     "ResendEmailConfirmation", "ConfirmEmail", "ConfirmEmailChange", "RegisterConfirmation",
-    "ExternalLogin", "LoginWith2fa", "LoginWithRecoveryCode",
+    "ExternalLogin", "LoginWith2fa", "LoginWithRecoveryCode", "Lockout",
     "Manage/Email", "Manage/ExternalLogins", "Manage/SetPassword",
     "Manage/TwoFactorAuthentication", "Manage/EnableAuthenticator", "Manage/ResetAuthenticator",
     "Manage/GenerateRecoveryCodes", "Manage/ShowRecoveryCodes", "Manage/Disable2fa",
