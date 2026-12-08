@@ -133,6 +133,10 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 Closes #N
 ```
 
+## Changing a resource
+
+Every change to a resource is recorded in its change log (see the README's Pages & Data). An action that changes a resource calls `ChangeLog` (`Created`, `Edited`, `Archived`, or `Restored`) just before `SaveChanges`, so the change is saved with it, and joins the list in `ChangeLogGuardTests`. That test fails if a form post on the Resource controller isn't on the list, or if an action on it doesn't add exactly one change. Never edit or delete change log rows: they're add-only (only deleting an account removes them).
+
 ## Errors in the app
 
 Error pages are handled once, for the whole app (see Program.cs, `ErrorController`, and `Models/ErrorPages.cs`). In a controller or page, return `NotFound()`, `BadRequest()`, and the like, with no view of their own: the styled error page is drawn for them, with the right status code. Never build an error view by hand.

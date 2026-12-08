@@ -346,6 +346,57 @@ namespace ResearchOutlineBuilder.Migrations
                     b.HasIndex("ResourceId", "DateChanged");
 
                     b.ToTable("ResourceChanges");
+
+                    b.HasData(
+                        new
+                        {
+                            ResourceChangeId = 1,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 1
+                        },
+                        new
+                        {
+                            ResourceChangeId = 2,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 2
+                        },
+                        new
+                        {
+                            ResourceChangeId = 3,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 3
+                        },
+                        new
+                        {
+                            ResourceChangeId = 4,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 4
+                        },
+                        new
+                        {
+                            ResourceChangeId = 5,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 5
+                        },
+                        new
+                        {
+                            ResourceChangeId = 6,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 6
+                        },
+                        new
+                        {
+                            ResourceChangeId = 7,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 7
+                        });
                 });
 
             modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChangeField", b =>
