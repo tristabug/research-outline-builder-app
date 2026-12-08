@@ -21,7 +21,7 @@ How work on Research Outline Builder is planned, tracked, and shipped. For what 
 - **Each issue:** branch from an up-to-date `dev` (`git checkout dev && git pull`), and open the pull request into `dev` (`gh pr create --base dev`, or choose `dev` as the base branch on GitHub).
 - **A release** merges `dev` into `main` (see [Releasing a version](#releasing-a-version)). That's how work reaches `main`, and only then is it deployed.
 - **An urgent fix to the released version:** branch from `main`, open the pull request into `main` with the **`hotfix`** label (until the first release, merge it with the [bypass](#main-branch-guard)), release it as a patch (for example v1.1.1) and deploy it, then merge `main` into `dev` so `dev` has the fix too.
-- **Not before 2026-12-13:** `main` is the version submitted for a class until grading ends, so no release or fix goes into `main` before then.
+- **Grading hold (ended 2026-12-08):** `main` was the version submitted for a class until it was graded on 2026-12-08, so nothing went into `main` before then. Releases and fixes can go into `main` again.
 
 The [Main branch guard](#main-branch-guard) check fails any other pull request into `main`, since GitHub's **New pull request** page and `gh pr create` both default to `main`. If it fails, edit the pull request and change its base branch to `dev`.
 
