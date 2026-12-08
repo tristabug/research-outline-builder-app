@@ -5,7 +5,8 @@ using ResearchOutlineBuilder.Tests.Support;
 
 namespace ResearchOutlineBuilder.Tests;
 
-// Deleting an account deletes it and everything it owns, and nothing else.
+// Deleting an account deletes it and everything it owns (including its resources' change
+// log), and nothing else.
 // (Models/DataLayer/AccountDeletion.cs and the Delete account page.)
 public class AccountDeletionTests
 {
@@ -38,6 +39,10 @@ public class AccountDeletionTests
         Assert.False(await context.Sections.AnyAsync(s => s.SectionId == alice.SectionId));
         Assert.False(await context.SectionResources.AnyAsync(sr => sr.SectionResourceId == alice.LinkId));
         Assert.False(await context.Resources.AnyAsync(r => r.UserId == alice.User.Id));
+        // and the change log of her resources: the entry, its field row, and its usage row
+        Assert.False(await context.ResourceChanges.AnyAsync(c => c.ResourceChangeId == alice.ChangeId));
+        Assert.False(await context.ResourceChangeFields.AnyAsync(f => f.ResourceChangeId == alice.ChangeId));
+        Assert.False(await context.ResourceChangeUsages.AnyAsync(u => u.ResourceChangeId == alice.ChangeId));
     }
 
     [Fact]
@@ -49,10 +54,11 @@ public class AccountDeletionTests
 
         await new AccountDeletion(db.CreateContext()).DeleteAsync(alice.User.Id);
 
-        // Bob's records, and the sample data that no one owns yet, are unchanged
+        // Bob's records and change log, and the sample data that no one owns yet, are unchanged
         Assert.Equal(before, await OthersAsync(db, alice.User.Id));
         using var context = db.CreateContext();
         Assert.True(await context.Users.AnyAsync(u => u.Id == bob.User.Id));
+        Assert.True(await context.ResourceChanges.AnyAsync(c => c.ResourceChangeId == bob.ChangeId));
     }
 
     [Fact]
@@ -149,6 +155,7 @@ public class AccountDeletionTests
 
         Assert.Contains("2 outlines", page);
         Assert.Contains("7 resources", page);
+        Assert.Contains("and their change history", page);       // the change log goes too
         Assert.Contains("id=\"delete-account-link\"", page);   // in the account menu, next to Profile and Password
         Assert.Contains("id=\"change-password\"", page);
         Assert.Contains("Resource Library", page);               // inside the app's own layout and navbar
@@ -211,6 +218,14 @@ public class AccountDeletionTests
             .OrderBy(sr => sr.SectionResourceId).Select(sr => new { sr.SectionResourceId, sr.ResourceId, sr.Notes }).ToListAsync();
         var resources = await context.Resources.Where(r => r.UserId != userId || r.UserId == null)
             .OrderBy(r => r.ResourceId).Select(r => new { r.ResourceId, r.Title, r.IsArchived, r.UserId }).ToListAsync();
-        return System.Text.Json.JsonSerializer.Serialize(new { outlines, sections, links, resources });
+        var changes = await context.ResourceChanges.Where(c => c.Resource.UserId != userId || c.Resource.UserId == null)
+            .OrderBy(c => c.ResourceChangeId)
+            .Select(c => new
+            {
+                c.ResourceChangeId, c.ResourceId, c.Action,
+                Fields = c.Fields.OrderBy(f => f.ResourceChangeFieldId).Select(f => new { f.FieldName, f.OldValue, f.NewValue }).ToList(),
+                Usages = c.Usages.OrderBy(u => u.ResourceChangeUsageId).Select(u => new { u.OutlineId, u.OutlineTitle, u.SectionId, u.SectionName }).ToList(),
+            }).ToListAsync();
+        return System.Text.Json.JsonSerializer.Serialize(new { outlines, sections, links, resources, changes });
     }
 }
