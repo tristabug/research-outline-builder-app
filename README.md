@@ -210,7 +210,7 @@ The same resource can't be added to the same section twice (SectionId and Resour
 |---|---|---|
 | ResourceChangeFieldId | int | primary key |
 | ResourceChangeId | int | foreign key to ResourceChange |
-| FieldName | string | required; the field that changed |
+| FieldName | string | required; the field that changed, by its name in the code (for example `JournalName`) |
 | OldValue | string | the field's value before the edit |
 | NewValue | string | the field's value after the edit |
 
@@ -226,7 +226,9 @@ One edit that changes three fields adds one Edited ResourceChange with three Res
 | SectionId | int? | the affected section; cleared if the section is later deleted |
 | SectionName | string | required; the section's name at the time of the change |
 
-When a change is logged, one ResourceChangeUsage row is added for every section the resource is in at that moment. The outline title and section name are copied in, so the log still shows what was affected even if an outline or section is renamed or deleted later. A Created change usually has no usage rows, because a new resource isn't in any sections yet.
+When a change is logged, one ResourceChangeUsage row is added for every section the resource is in at that moment. The outline title and section name are copied in, so the log still shows what was affected even if an outline or section is renamed or deleted later. A Created change has no usage rows, because a new resource isn't in any sections yet.
+
+**Resources from before the change log** each get one Created change, dated the resource's own DateCreated, so every resource has a history. The `AddCreatedChanges` migration adds them when it's applied (locally, and on the hosted app at release), and new databases get them for the sample data.
 
 **Relationships**
 - An Outline has many Sections.
@@ -235,7 +237,7 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 - A ResourceChange has many ResourceChangeFields (for edits) and many ResourceChangeUsages.
 
 **Edit, delete and archive rules**
-- Creating, editing, archiving and restoring a resource each add a ResourceChange. An edit also records each changed field, and every change records the sections the resource was in at that moment.
+- Creating, editing, archiving and restoring a resource each add a ResourceChange, saved together with the change itself. An edit also records each changed field, and every change records the sections the resource was in at that moment. An edit that changes nothing adds nothing, and archiving an archived resource or restoring an active one does nothing. Values are stored as text: dates as yyyy-MM-dd, and choices (like Media Kind) by name.
 - Editing a resource updates it everywhere it's used.
 - The change log can only be added to. Its rows (including field and usage rows) can't be edited or deleted: the database refuses to delete a resource that has a change log, or an entry that has field or usage rows. Deleting an outline or section only clears the OutlineId or SectionId on its usage rows; the copied title and name stay. (The database clears SectionId itself. For OutlineId it can't, because deleting an outline also deletes its sections, and SQL Server won't allow two automatic paths to the same table; so it refuses to delete an outline that usage rows still point to, and the app clears OutlineId in the same save.)
 - Resources are never deleted. The app has no delete option for them, and the database is set up so that deleting a section or outline can't remove a resource row.
@@ -320,8 +322,9 @@ Working prototype with accounts. These features from the [Pages & Data](#pages--
 - Accounts (v1.1): Register, Log in, Log out, change your password, and delete your account. Every page except Log in, Register, and Privacy needs you to be signed in, and everyone sees and changes only their own outlines and resources.
 - Error pages in the app's own layout for every error, such as a page that isn't found or a form that expired
 - Automated tests for the access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
+- The resource change log (v1.2, in progress): every create, edit, archive, and restore of a resource is recorded, with the fields an edit changed and the sections the resource was in
 
-Not built yet: the Resource Details page and the resource change log. See the [Backlog](#backlog).
+Not built yet: the Resource Details page, where the change log will show. See the [Backlog](#backlog).
 
 ## Running Locally
 
@@ -408,6 +411,7 @@ What they cover so far:
 - **lockout**, through the whole app: 5 wrong passwords lock the account and even the right password is then refused, fewer just say "Invalid login attempt", the right password before the limit resets the count, another account isn't affected, the lockout ends on its own, an email with no account is always just invalid, and Identity's separate Lockout page stays turned off
 - the test helpers: two separate accounts, each owning its own outline, section, resource, and link between them, and a change log entry for the resource (with a field row and a usage row)
 - **the change log tables**: deleting a section or outline keeps its usage rows with the ID cleared and the copied name kept, and leaves other rows alone; the database refuses to delete an outline that usage rows still point to, a resource that has a change log, or an entry that has rows; an entry is yours only when its resource is; actions are stored as text
+- **recording changes**: every action that changes a resource (create, edit, archive, restore) adds exactly one change of the right kind, and every form post on the Resource controller is on that list, so a new one that forgets to log fails the tests; an edit records only the fields that changed, with old and new values, and an edit that changes nothing adds nothing; a change records the sections the resource is in, with their names copied; a new resource is recorded as Created, dated when it was created, with no sections; and each sample resource starts with a Created change dated when it was created
 - **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
 - **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
@@ -453,7 +457,8 @@ src/ResearchOutlineBuilder/
   Controllers/           Outline, Section, SectionResource (links), Resource, Home (Privacy), Error (the one error page)
   Models/DomainModels/   Outline, Section, SectionResource, Resource and its four types, the change log
                          (ResourceChange, ResourceChangeField, ResourceChangeUsage), ApplicationUser (accounts)
-  Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data)
+  Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data),
+                         ChangeLog (records each change to a resource), OwnedBy, AccountDeletion
   Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
   Models/AccountRules.cs password and email rules for accounts, shared with the tests

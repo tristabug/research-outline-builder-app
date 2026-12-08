@@ -8,9 +8,14 @@ namespace ResearchOutlineBuilder.Controllers
 {
     // Resource Library, Create Resource (choose type, then enter fields), Edit Resource,
     // Archive and Restore. Resources are never deleted, so there is no Delete action.
+    //
+    // Every action that changes a resource records it in the change log (ChangeLog), saved in
+    // the same SaveChanges. A new action that changes a resource must do the same, and join the
+    // list in ChangeLogGuardTests.
     public class ResourceController : Controller
     {
         private readonly ResearchOutlineContext context;
+        private readonly ChangeLog changeLog;
 
         // fields that are set by the app, never by a posted form
         private static readonly HashSet<string> NotEditable = new()
@@ -22,10 +27,15 @@ namespace ResearchOutlineBuilder.Controllers
             nameof(Resource.DateArchived),
             nameof(Resource.UserId),
             nameof(Resource.User),
-            nameof(Resource.SectionResources)
+            nameof(Resource.SectionResources),
+            nameof(Resource.Changes)
         };
 
-        public ResourceController(ResearchOutlineContext ctx) => context = ctx;
+        public ResourceController(ResearchOutlineContext ctx)
+        {
+            context = ctx;
+            changeLog = new ChangeLog(ctx);
+        }
 
         // the signed-in user; every query below only sees their records (OwnedBy)
         private string? UserId => User.GetUserId();
@@ -85,6 +95,7 @@ namespace ResearchOutlineBuilder.Controllers
             // the signed-in user owns it
             resource.UserId = User.GetUserId();
             context.Resources.Add(resource);
+            changeLog.Created(resource);
             context.SaveChanges();
 
             TempData["message"] = $"Created {resource.TypeName.ToLower()} \"{resource.Title}\".";
@@ -123,6 +134,8 @@ namespace ResearchOutlineBuilder.Controllers
                 return View("Edit", resource);
             }
 
+            // only the fields that changed; an edit that changes nothing adds no change
+            changeLog.Edited(resource);
             context.SaveChanges();
 
             TempData["message"] = $"Saved \"{resource.Title}\".";
@@ -158,6 +171,7 @@ namespace ResearchOutlineBuilder.Controllers
             {
                 resource.IsArchived = true;
                 resource.DateArchived = DateTime.Now;
+                changeLog.Archived(resource);
                 context.SaveChanges();
                 TempData["message"] = $"Archived \"{resource.Title}\".";
             }
@@ -176,6 +190,7 @@ namespace ResearchOutlineBuilder.Controllers
             {
                 resource.IsArchived = false;
                 resource.DateArchived = null;
+                changeLog.Restored(resource);
                 context.SaveChanges();
                 TempData["message"] = $"Restored \"{resource.Title}\".";
             }
