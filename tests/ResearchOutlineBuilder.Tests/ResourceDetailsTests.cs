@@ -201,6 +201,50 @@ public class ResourceDetailsTests
         }
     }
 
+    // What the page shows, through the whole app: the change log newest first, an edit's fields by
+    // their labels with before and after values, and a deleted outline's old title with "(deleted)"
+    // and no link
+    [Fact]
+    public async Task The_page_shows_the_change_log_newest_first_with_labels_values_and_deleted_names()
+    {
+        using var db = new TestDatabase();
+        using var app = new TestApp(db);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+        await browser.GetAsync("/");   // the first signed-in page load claims the sample data
+
+        // sample resource 1 (a journal article) is in outline 1: edit it through the app, then
+        // delete the outline
+        var edited = await browser.SubmitAsync("/resource/edit/1", new()
+        {
+            ["Title"] = "Productivity Effects of Hybrid Work Schedules",
+            ["Description"] = "Compares output of employees on two-day, three-day, and fully in-office schedules over one year.",
+            ["Authors"] = "Morgan, T.; Patel, R.", ["Year"] = "2022", ["JournalName"] = "",
+            ["Volume"] = "99", ["Issue"] = "2", ["Pages"] = "45-67", ["Doi"] = "10.5555/jws.2022.0142",
+            ["Url"] = "https://example.org/jws/2022/0142",
+        });
+        Assert.Equal(HttpStatusCode.Redirect, edited.StatusCode);
+        string outlineTitle;
+        using (var context = db.CreateContext())
+            outlineTitle = (await context.Outlines.SingleAsync(o => o.OutlineId == 1)).Title;
+        var deleted = await browser.SubmitAsync("/outline/delete/1", new() { ["OutlineId"] = "1" });
+        Assert.Equal(HttpStatusCode.Redirect, deleted.StatusCode);
+
+        string html = await browser.GetStringAsync("/resources/1");
+        string log = html[html.IndexOf("Change log", StringComparison.Ordinal)..];
+
+        // newest first: the edit, then the Created entry
+        Assert.True(log.IndexOf(">Edited<", StringComparison.Ordinal) < log.IndexOf(">Created<", StringComparison.Ordinal));
+        // the edit's fields, by their labels, with before and after
+        Assert.Matches(@"<td class=""text-nowrap"">Journal Name</td>\s*<td class=""text-prewrap"">Journal of Workplace Studies</td>\s*<td class=""text-muted"">\(blank\)</td>", log);
+        Assert.Matches(@"<td class=""text-nowrap"">Volume</td>\s*<td class=""text-prewrap"">14</td>\s*<td class=""text-prewrap"">99</td>", log);
+        Assert.DoesNotContain(">JournalName<", log);
+        // the outline is gone: its old title is marked deleted, and nothing links to it
+        Assert.Contains($"{System.Net.WebUtility.HtmlEncode(outlineTitle)} (deleted)", log);
+        Assert.DoesNotContain("href=\"/outlines/1", html);
+        Assert.Contains("It isn't used in any sections yet.", html);
+    }
+
     [Fact]
     public async Task A_deleted_section_shows_its_old_name_with_deleted_and_no_link()
     {
