@@ -69,3 +69,23 @@ body {
   color: #432874;
   font-weight: 500;
 }
+
+/* Resource Details: fields and change log */
+.text-prewrap {
+  white-space: pre-wrap;
+}
+
+.resource-fields dt {
+  font-weight: 500;
+  color: var(--bs-secondary-color);
+}
+
+.change-entry {
+  border-left: 3px solid var(--bs-border-color);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.change-fields {
+  max-width: 48rem;
+}

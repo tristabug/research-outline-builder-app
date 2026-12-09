@@ -94,15 +94,16 @@ Every page needs you to be signed in, except Register, Log in, Privacy, and the 
 - **User can:** create, view, or edit a resource, archive an active resource, and restore an archived one. There is no delete option.
 - Restoring happens right away with a Restore button (no confirmation page), since it doesn't remove anything
 
-**7. Resource Details**
+**7. Resource Details** (`/resources/{id}`)
 - **Shows:**
-  - all of the resource's fields, and whether it's archived
-  - the sections that use it, grouped by outline, with links to each outline
+  - the resource's type, title, description, and the fields for its type (blank ones show "None"), when it was created, and whether it's archived (with the date it was archived)
+  - the sections that use it, grouped by outline, with links to each outline and to each section in it
   - the change log: a list of every change, newest first. Each entry shows:
     - the date and what happened (created, edited, archived, restored)
-    - for edits, each changed field's old and new value
+    - for edits, each changed field's old and new value, by the same label its form uses (for example "Journal Name", or "Author(s)" on a news article); dates show the same way as on the page, and a blank value shows "(blank)"
     - the sections affected by the change, grouped by outline. Outlines and sections that still exist link to the Outline View; deleted ones show their old name with "(deleted)"
-- **User can:** edit, archive, or restore the resource
+- **User can:** edit the resource (and come back here after saving or canceling), archive it (through the Archive Resource Confirmation), or restore it (right away, and stay on this page)
+- Only your own resource: someone else's, or one that doesn't exist, is Not Found
 
 **8. Create Resource: Step 1, Choose Type**
 - **Inputs:** resource type (Journal Article, News Article, Media, or Placeholder)
@@ -414,9 +415,10 @@ What they cover so far:
 - **adding a resource to a section twice at once**: when another request adds it between the check and the save, the second gets "… is already in [section]" instead of a crash, and only the first request's link is saved; any other save failure still shows as an error
 - **the change log tables**: deleting a section or outline keeps its usage rows with the ID cleared and the copied name kept, and leaves other rows alone; the database refuses to delete an outline that usage rows still point to, a resource that has a change log, or an entry that has rows; an entry is yours only when its resource is; actions are stored as text
 - **the change log**: every action that changes a resource (create, edit, archive, restore) adds exactly one change of the right kind, and every form post on the Resource controller is on that list, so a new one that forgets to log fails the tests; a new resource is Created, dated when it was created, with no sections, and each sample resource starts with a Created change; an edit records only the fields that changed, with old and new values, and an edit that changes nothing, or fails validation, adds nothing; each type's own fields are stored as text (a year, a DOI filled in, a date as yyyy-MM-dd, a cleared field as empty, a Media Kind by name), the same under any language setting; archiving and restoring are recorded (archiving dated when it was archived), and archiving an archived resource or restoring an active one adds nothing; a change records every section the resource is in, across outlines, by outline title and section position, and renaming an outline or section afterward doesn't change what was recorded; and through the whole app, creating, editing, archiving, and restoring a resource builds its history in order
-- **access rules**: every action that takes an outline, section, link, or resource ID (23 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
+- **Resource Details**: the sections that use the resource, grouped by outline; the change log newest first, with only this resource's changes; each changed field by its form's label for every type (and a field that no longer exists by its stored name); a changed date shown the same way as the current one; editing an archived resource is logged like any other edit and leaves it archived; deleted sections and outlines keep their old names and are marked deleted; restoring from the page comes back to it; and through the whole app, every sample resource (all four types) shows, active and archived, with its history, an Edit link that comes back to the page, and Archive or Restore, and a deleted section shows "(deleted)"
+- **access rules**: every action that takes an outline, section, link, or resource ID (24 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
-- **signed out**: 16 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
+- **signed out**: 17 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
 - **deleting an account**: it deletes the account and everything it owns (archived resources, their change log, and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
 - **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, an expired form, and opening a button-only address each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, and is logged once with that reference, while Development still shows the detailed exception page; **the database not answering** (even after the retries) shows the 503 page with Retry-After, logged with its reference, when signed out, when signed in, and before the sample data is taken over, and the app works again once the database answers
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
@@ -461,7 +463,7 @@ src/ResearchOutlineBuilder/
                          (ResourceChange, ResourceChangeField, ResourceChangeUsage), ApplicationUser (accounts)
   Models/DataLayer/      DbContext, plus one Configure* class per entity (relationships, delete rules, sample data),
                          ChangeLog (records each change to a resource), OwnedBy, AccountDeletion
-  Models/ViewModels/     models for the Resource Library and Add Resource to Section pages
+  Models/ViewModels/     models for the Resource Library, Resource Details, and Add Resource to Section pages
   Models/Validation/     ValidYear attribute
   Models/AccountRules.cs password and email rules for accounts, shared with the tests
   Models/ErrorPages.cs   what the error page says for each status code
