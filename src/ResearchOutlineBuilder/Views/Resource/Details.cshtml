@@ -1,0 +1,197 @@
+@model ResourceDetailsViewModel
+@{
+    var resource = Model.Resource;
+    ViewData["Title"] = resource.Title;
+    // after editing or restoring, come back to this page
+    string here = Url.Action("Details", new { id = resource.ResourceId })!;
+
+    // the fields for the resource's type, labeled the way its form labels them
+    var fields = new List<(string Name, string? Value)>();
+    switch (resource)
+    {
+        case JournalArticle j:
+            fields.AddRange([
+                (nameof(j.Authors), j.Authors), (nameof(j.Year), j.Year?.ToString()),
+                (nameof(j.JournalName), j.JournalName), (nameof(j.Volume), j.Volume),
+                (nameof(j.Issue), j.Issue), (nameof(j.Pages), j.Pages),
+                (nameof(j.Doi), j.Doi), (nameof(j.Url), j.Url)]);
+            break;
+        case NewsArticle n:
+            fields.AddRange([
+                (nameof(n.Publication), n.Publication), (nameof(n.Authors), n.Authors),
+                (nameof(n.DatePublished), n.DatePublished is DateTime d ? ResourceDetailsViewModel.FormatDate(d) : null),
+                (nameof(n.Url), n.Url)]);
+            break;
+        case Media m:
+            fields.AddRange([
+                (nameof(m.MediaKind), m.MediaKind.ToString()), (nameof(m.Creator), m.Creator),
+                (nameof(m.SourcePublisher), m.SourcePublisher), (nameof(m.Year), m.Year?.ToString()),
+                (nameof(m.Url), m.Url)]);
+            break;
+    }
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index" asp-route-status="@(resource.IsArchived ? "archived" : null)">Resource Library</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@resource.Title</li>
+    </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <div class="d-flex gap-2 mb-1">
+            <span class="badge rounded-pill badge-type">@resource.TypeName</span>
+            @if (resource.IsArchived)
+            {
+                <span class="badge rounded-pill badge-archived">Archived</span>
+            }
+        </div>
+        <h1 class="h3 mb-0">@resource.Title</h1>
+    </div>
+    <div class="d-flex gap-1 text-nowrap">
+        <a asp-action="Edit" asp-route-id="@resource.ResourceId" asp-route-returnUrl="@here" class="btn btn-outline-secondary">Edit</a>
+        @if (resource.IsArchived)
+        {
+            <form asp-action="Restore" asp-route-id="@resource.ResourceId" method="post">
+                <input type="hidden" name="returnUrl" value="@here" />
+                <button type="submit" class="btn btn-outline-primary">Restore</button>
+            </form>
+        }
+        else
+        {
+            <a asp-action="Archive" asp-route-id="@resource.ResourceId" class="btn btn-outline-secondary">Archive</a>
+        }
+    </div>
+</div>
+
+@if (resource.IsArchived)
+{
+    <p class="text-muted">
+        Archived@(resource.DateArchived is DateTime archived ? $" on {ResourceDetailsViewModel.FormatDate(archived)}" : "").
+        It stays in the sections that already use it, but can't be added to new ones until it's restored.
+    </p>
+}
+
+<dl class="row resource-fields mb-4">
+    <dt class="col-sm-3">Description</dt>
+    <dd class="col-sm-9 text-prewrap">@resource.Description</dd>
+    @foreach (var (name, value) in fields)
+    {
+        <dt class="col-sm-3">@ResourceDetailsViewModel.FieldLabel(resource, name)</dt>
+        <dd class="col-sm-9">
+            @if (string.IsNullOrWhiteSpace(value))
+            {
+                <span class="text-muted">None</span>
+            }
+            else if (name == "Url" && Uri.TryCreate(value, UriKind.Absolute, out var link)
+                     && (link.Scheme == Uri.UriSchemeHttp || link.Scheme == Uri.UriSchemeHttps))
+            {
+                <a href="@link" target="_blank" rel="noopener noreferrer">@value</a>
+            }
+            else
+            {
+                @value
+            }
+        </dd>
+    }
+    <dt class="col-sm-3">Created</dt>
+    <dd class="col-sm-9">@ResourceDetailsViewModel.FormatDate(resource.DateCreated)</dd>
+</dl>
+
+<h2 class="h5">Used in</h2>
+@if (!Model.UsedIn.Any())
+{
+    <p class="text-muted">It isn't used in any sections yet.</p>
+}
+else
+{
+    <ul class="mb-4">
+        @foreach (var outline in Model.UsedIn)
+        {
+            <li>
+                <a asp-controller="Outline" asp-action="Details" asp-route-id="@outline.OutlineId">@outline.OutlineTitle</a>:
+                @for (int i = 0; i < outline.Sections.Count; i++)
+                {
+                    var sec = outline.Sections[i];
+                    <a asp-controller="Outline" asp-action="Details" asp-route-id="@outline.OutlineId"
+                       asp-fragment="section-@sec.SectionId">@sec.SectionName</a>@(i < outline.Sections.Count - 1 ? ", " : "")
+                }
+            </li>
+        }
+    </ul>
+}
+
+<h2 class="h5">Change log</h2>
+@if (!Model.Changes.Any())
+{
+    <p class="text-muted">No changes recorded.</p>
+}
+else
+{
+    <ol class="list-unstyled change-log">
+        @foreach (var change in Model.Changes)
+        {
+            <li class="change-entry">
+                <div>
+                    <span class="fw-semibold">@change.Action</span>
+                    <span class="text-muted small ms-2">@change.DateChanged.ToString("MMM d, yyyy, h:mm tt")</span>
+                </div>
+
+                @if (change.Fields.Any())
+                {
+                    <table class="table table-sm small mt-2 mb-1 change-fields">
+                        <thead>
+                            <tr><th>Field</th><th>Before</th><th>After</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var field in change.Fields)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@field.Label</td>
+                                    @if (field.OldValue == null) { <td class="text-muted">(blank)</td> } else { <td class="text-prewrap">@field.OldValue</td> }
+                                    @if (field.NewValue == null) { <td class="text-muted">(blank)</td> } else { <td class="text-prewrap">@field.NewValue</td> }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                @if (change.Usages.Any())
+                {
+                    @* the sections it was in at the time, one outline per line *@
+                    <ul class="list-unstyled small text-muted mt-1 mb-0">
+                        @foreach (var outline in change.Usages)
+                        {
+                            <li>
+                                In
+                                @if (outline.IsDeleted)
+                                {
+                                    <span>@outline.OutlineTitle (deleted)</span>@(":")
+                                }
+                                else
+                                {
+                                    <a asp-controller="Outline" asp-action="Details" asp-route-id="@outline.OutlineId">@outline.OutlineTitle</a>@(":")
+                                }
+                                @for (int i = 0; i < outline.Sections.Count; i++)
+                                {
+                                    var sec = outline.Sections[i];
+                                    string separator = i < outline.Sections.Count - 1 ? "," : "";
+                                    @if (sec.IsDeleted || outline.IsDeleted)
+                                    {
+                                        <span>@sec.SectionName (deleted)</span>@separator
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="Outline" asp-action="Details" asp-route-id="@outline.OutlineId"
+                                           asp-fragment="section-@sec.SectionId">@sec.SectionName</a>@separator
+                                    }
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </li>
+        }
+    </ol>
+}

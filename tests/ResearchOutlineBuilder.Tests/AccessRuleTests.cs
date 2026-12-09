@@ -50,6 +50,7 @@ public class AccessRuleTests
         ["Remove from section"] = (c, u, t, _) => Sync(new SectionResourceController(c).SignedInAs(u).Remove(t.LinkId)),
 
         // resources
+        ["Resource Details"] = (c, u, t, _) => Sync(new ResourceController(c).SignedInAs(u).Details(t.ResourceId)),
         ["Edit resource page"] = (c, u, t, _) => Sync(new ResourceController(c).SignedInAs(u).Edit(t.ResourceId, returnUrl: null)),
         ["Edit resource save"] = (c, u, t, _) => new ResourceController(c).SignedInAs(u)
             .WithForm(new() { ["Title"] = "Changed", ["Description"] = "Changed" })

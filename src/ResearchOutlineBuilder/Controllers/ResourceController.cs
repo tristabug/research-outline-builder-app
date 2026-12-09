@@ -67,6 +67,30 @@ namespace ResearchOutlineBuilder.Controllers
             return View(model);
         }
 
+        // Resource Details at /resources/{id}: the resource, the sections that use it, and its
+        // change log. Only your own resource; anyone else's is Not Found.
+        public IActionResult Details(int id)
+        {
+            var resource = context.Resources.OwnedBy(UserId)
+                .Include(r => r.SectionResources)
+                    .ThenInclude(sr => sr.Section)
+                    .ThenInclude(s => s.Outline)
+                .AsNoTracking()
+                .FirstOrDefault(r => r.ResourceId == id);
+            if (resource == null) return NotFound();
+
+            // read through the change log's own owner rule, not only the resource's
+            var changes = context.ResourceChanges.OwnedBy(UserId)
+                .Where(c => c.ResourceId == id)
+                .Include(c => c.Fields)
+                .Include(c => c.Usages)
+                .AsSplitQuery()
+                .AsNoTracking()
+                .ToList();
+
+            return View(ResourceDetailsViewModel.From(resource, changes));
+        }
+
         // step 1 (no type yet): choose the type; step 2: the form for that type
         [HttpGet]
         public IActionResult Create(ResourceType? type, string? returnUrl)
@@ -178,10 +202,11 @@ namespace ResearchOutlineBuilder.Controllers
             return RedirectToAction("Index");
         }
 
-        // restoring needs no confirmation page since it doesn't remove anything
+        // restoring needs no confirmation page since it doesn't remove anything. Goes back to the
+        // Archived tab, or to returnUrl (Resource Details sends its own address).
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Restore(int id)
+        public IActionResult Restore(int id, string? returnUrl = null)
         {
             var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
@@ -194,6 +219,7 @@ namespace ResearchOutlineBuilder.Controllers
                 context.SaveChanges();
                 TempData["message"] = $"Restored \"{resource.Title}\".";
             }
+            if (Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
             return RedirectToAction("Index", new { status = "archived" });
         }
 

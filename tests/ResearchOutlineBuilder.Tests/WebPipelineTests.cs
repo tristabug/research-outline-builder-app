@@ -12,7 +12,7 @@ public class WebPipelineTests
     [
         "/", "/outlines/1", "/outline/create", "/outline/edit/1", "/outline/delete/1",
         "/section/add?outlineId=1", "/section/edit/1", "/section/delete/1",
-        "/resources", "/resource/create?type=Placeholder", "/resource/edit/1", "/resource/archive/1",
+        "/resources", "/resources/1", "/resource/create?type=Placeholder", "/resource/edit/1", "/resource/archive/1",
         "/sections/1/resources/add", "/sectionresource/editnotes/1", "/identity/account/manage",
         "/identity/account/manage/deleteaccount",
     ];
