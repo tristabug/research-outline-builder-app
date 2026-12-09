@@ -10,6 +10,8 @@
         (ResourceType.Media, "Media"),
         (ResourceType.Placeholder, "Placeholder")
     };
+    // after editing, come back to this list as it is now (tab, filter, and search)
+    string here = Context.Request.Path + Context.Request.QueryString;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -76,7 +78,7 @@ else
                 <th>Title</th>
                 <th>Description</th>
                 <th class="text-nowrap">Used in</th>
-                <th></th>
+                <th class="text-end">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -93,6 +95,8 @@ else
                     <td class="small text-muted">@description</td>
                     <td class="text-nowrap">@item.SectionCount @(item.SectionCount == 1 ? "section" : "sections")</td>
                     <td class="text-end text-nowrap">
+                        <a asp-action="Details" asp-route-id="@resource.ResourceId" class="btn btn-sm btn-outline-secondary">View</a>
+                        <a asp-action="Edit" asp-route-id="@resource.ResourceId" asp-route-returnUrl="@here" class="btn btn-sm btn-outline-secondary">Edit</a>
                         @if (resource.IsArchived)
                         {
                             <form asp-action="Restore" asp-route-id="@resource.ResourceId" method="post" class="d-inline">
@@ -101,7 +105,6 @@ else
                         }
                         else
                         {
-                            <a asp-action="Edit" asp-route-id="@resource.ResourceId" class="btn btn-sm btn-outline-secondary">Edit</a>
                             <a asp-action="Archive" asp-route-id="@resource.ResourceId" class="btn btn-sm btn-outline-secondary">Archive</a>
                         }
                     </td>
