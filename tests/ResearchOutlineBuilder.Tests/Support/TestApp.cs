@@ -14,13 +14,17 @@ namespace ResearchOutlineBuilder.Tests.Support;
 // as the real thing, but on a test's SQLite database instead of SQL Server. Use it for what
 // calling a controller directly can't test, like being sent to Log in when signed out.
 // It runs as Development unless a test asks for another environment (the hosted app runs
-// as Production), and a test can add services of its own, like a page that crashes.
+// as Production), and a test can add services of its own, like a page that crashes, and
+// settings of its own, like the /health/ready key.
 public sealed class TestApp(TestDatabase db, string environment = "Development",
-    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
+    Action<IServiceCollection>? configureServices = null,
+    IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
+        foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+            builder.UseSetting(key, value);
         builder.ConfigureTestServices(services =>
         {
             // replace the app's SQL Server setup with the test database

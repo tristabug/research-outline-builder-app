@@ -1,0 +1,28 @@
+# Deploy the package built and tested in the Prepare job (Azure App Service).
+# --clean removes files from the last deploy that aren't in this one; App
+# Service restarts the app on its own.
+name: Deploy (Azure)
+description: Deploy the app zip to App Service
+
+inputs:
+  package:
+    description: Path to the app zip
+    required: true
+
+outputs:
+  app-url:
+    description: The deployed app's address
+    value: ${{ steps.deploy.outputs.app-url }}
+
+runs:
+  using: composite
+  steps:
+    - id: deploy
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        az webapp deploy --resource-group "$RG" --name "$APP" \
+          --src-path "$PACKAGE" --type zip --clean true --output none
+        echo "Deployed (App Service received it at $(az webapp log deployment list -g "$RG" -n "$APP" --query '[0].received_time' -o tsv))"
+        echo "app-url=https://$(az webapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)" >>"$GITHUB_OUTPUT"

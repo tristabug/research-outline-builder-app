@@ -8,9 +8,14 @@ namespace ResearchOutlineBuilder.Controllers
 {
     // Resource Library, Create Resource (choose type, then enter fields), Edit Resource,
     // Archive and Restore. Resources are never deleted, so there is no Delete action.
+    //
+    // Every action that changes a resource records it in the change log (ChangeLog), saved in
+    // the same SaveChanges. A new action that changes a resource must do the same, and join the
+    // list in ChangeLogGuardTests.
     public class ResourceController : Controller
     {
         private readonly ResearchOutlineContext context;
+        private readonly ChangeLog changeLog;
 
         // fields that are set by the app, never by a posted form
         private static readonly HashSet<string> NotEditable = new()
@@ -22,10 +27,15 @@ namespace ResearchOutlineBuilder.Controllers
             nameof(Resource.DateArchived),
             nameof(Resource.UserId),
             nameof(Resource.User),
-            nameof(Resource.SectionResources)
+            nameof(Resource.SectionResources),
+            nameof(Resource.Changes)
         };
 
-        public ResourceController(ResearchOutlineContext ctx) => context = ctx;
+        public ResourceController(ResearchOutlineContext ctx)
+        {
+            context = ctx;
+            changeLog = new ChangeLog(ctx);
+        }
 
         // the signed-in user; every query below only sees their records (OwnedBy)
         private string? UserId => User.GetUserId();
@@ -57,6 +67,30 @@ namespace ResearchOutlineBuilder.Controllers
             return View(model);
         }
 
+        // Resource Details at /resources/{id}: the resource, the sections that use it, and its
+        // change log. Only your own resource; anyone else's is Not Found.
+        public IActionResult Details(int id)
+        {
+            var resource = context.Resources.OwnedBy(UserId)
+                .Include(r => r.SectionResources)
+                    .ThenInclude(sr => sr.Section)
+                    .ThenInclude(s => s.Outline)
+                .AsNoTracking()
+                .FirstOrDefault(r => r.ResourceId == id);
+            if (resource == null) return NotFound();
+
+            // read through the change log's own owner rule, not only the resource's
+            var changes = context.ResourceChanges.OwnedBy(UserId)
+                .Where(c => c.ResourceId == id)
+                .Include(c => c.Fields)
+                .Include(c => c.Usages)
+                .AsSplitQuery()
+                .AsNoTracking()
+                .ToList();
+
+            return View(ResourceDetailsViewModel.From(resource, changes));
+        }
+
         // step 1 (no type yet): choose the type; step 2: the form for that type
         [HttpGet]
         public IActionResult Create(ResourceType? type, string? returnUrl)
@@ -85,6 +119,7 @@ namespace ResearchOutlineBuilder.Controllers
             // the signed-in user owns it
             resource.UserId = User.GetUserId();
             context.Resources.Add(resource);
+            changeLog.Created(resource);
             context.SaveChanges();
 
             TempData["message"] = $"Created {resource.TypeName.ToLower()} \"{resource.Title}\".";
@@ -123,6 +158,8 @@ namespace ResearchOutlineBuilder.Controllers
                 return View("Edit", resource);
             }
 
+            // only the fields that changed; an edit that changes nothing adds no change
+            changeLog.Edited(resource);
             context.SaveChanges();
 
             TempData["message"] = $"Saved \"{resource.Title}\".";
@@ -158,16 +195,18 @@ namespace ResearchOutlineBuilder.Controllers
             {
                 resource.IsArchived = true;
                 resource.DateArchived = DateTime.Now;
+                changeLog.Archived(resource);
                 context.SaveChanges();
                 TempData["message"] = $"Archived \"{resource.Title}\".";
             }
             return RedirectToAction("Index");
         }
 
-        // restoring needs no confirmation page since it doesn't remove anything
+        // restoring needs no confirmation page since it doesn't remove anything. Goes back to the
+        // Archived tab, or to returnUrl (Resource Details sends its own address).
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Restore(int id)
+        public IActionResult Restore(int id, string? returnUrl = null)
         {
             var resource = context.Resources.OwnedBy(UserId).FirstOrDefault(r => r.ResourceId == id);
             if (resource == null) return NotFound();
@@ -176,9 +215,11 @@ namespace ResearchOutlineBuilder.Controllers
             {
                 resource.IsArchived = false;
                 resource.DateArchived = null;
+                changeLog.Restored(resource);
                 context.SaveChanges();
                 TempData["message"] = $"Restored \"{resource.Title}\".";
             }
+            if (Url.IsLocalUrl(returnUrl)) return Redirect(returnUrl);
             return RedirectToAction("Index", new { status = "archived" });
         }
 

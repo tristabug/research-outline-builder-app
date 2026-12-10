@@ -76,8 +76,9 @@ public sealed class TestDatabase : IDisposable
         return user;
     }
 
-    // Two accounts, each owning one outline (with one section), one resource, and a link
-    // between them (the resource added to the section),
+    // Two accounts, each owning one outline (with one section), one resource, a link between
+    // them (the resource added to the section), and a change log entry for the resource (an
+    // edit, with a field row and a usage row for the section),
     // for tests that check users can't see or change each other's data.
     public async Task<(UserData Alice, UserData Bob)> CreateTwoUsersAsync() =>
         (await CreateUserWithDataAsync("alice@example.com", "Alice"),
@@ -102,12 +103,28 @@ public sealed class TestDatabase : IDisposable
             Notes = $"How {name} will use it",
         };
         context.SectionResources.Add(link);
+
+        // a change log entry for the resource: an edit, with a field row and a usage row
+        // (the resource is in the user's section)
+        var change = new ResourceChange
+        {
+            ResourceId = resource.ResourceId,
+            Action = ResourceChangeAction.Edited,
+            Fields = { new ResourceChangeField { FieldName = "Title", OldValue = $"{name}'s old title", NewValue = resource.Title } },
+            Usages = { new ResourceChangeUsage
+            {
+                OutlineId = outline.OutlineId, OutlineTitle = outline.Title,
+                SectionId = outline.Sections.Single().SectionId, SectionName = outline.Sections.Single().Name,
+            } },
+        };
+        context.ResourceChanges.Add(change);
         await context.SaveChangesAsync();
 
-        return new UserData(user, outline.OutlineId, link.SectionId, resource.ResourceId, link.SectionResourceId);
+        return new UserData(user, outline.OutlineId, link.SectionId, resource.ResourceId, link.SectionResourceId,
+            change.ResourceChangeId);
     }
 
-    // Every row of the app's data (outlines, sections, links, resources), for checking that
+    // Every row of the app's data (outlines, sections, links, resources, and the change log), for checking that
     // something changed nothing: take one before and one after, and compare.
     public async Task<string> SnapshotAsync()
     {
@@ -122,6 +139,12 @@ public sealed class TestDatabase : IDisposable
                 .Select(sr => new { sr.SectionResourceId, sr.SectionId, sr.ResourceId, sr.Notes }).ToListAsync(),
             Resources = await context.Resources.AsNoTracking().OrderBy(r => r.ResourceId)
                 .Select(r => new { r.ResourceId, r.Title, r.Description, r.IsArchived, r.DateArchived, r.UserId }).ToListAsync(),
+            Changes = await context.ResourceChanges.AsNoTracking().OrderBy(c => c.ResourceChangeId)
+                .Select(c => new { c.ResourceChangeId, c.ResourceId, c.DateChanged, c.Action }).ToListAsync(),
+            ChangeFields = await context.ResourceChangeFields.AsNoTracking().OrderBy(f => f.ResourceChangeFieldId)
+                .Select(f => new { f.ResourceChangeFieldId, f.ResourceChangeId, f.FieldName, f.OldValue, f.NewValue }).ToListAsync(),
+            ChangeUsages = await context.ResourceChangeUsages.AsNoTracking().OrderBy(u => u.ResourceChangeUsageId)
+                .Select(u => new { u.ResourceChangeUsageId, u.ResourceChangeId, u.OutlineId, u.OutlineTitle, u.SectionId, u.SectionName }).ToListAsync(),
         };
         return JsonSerializer.Serialize(data);
     }
@@ -134,4 +157,4 @@ public sealed class TestDatabase : IDisposable
 }
 
 // An account and the IDs of the records made for it.
-public record UserData(ApplicationUser User, int OutlineId, int SectionId, int ResourceId, int LinkId);
+public record UserData(ApplicationUser User, int OutlineId, int SectionId, int ResourceId, int LinkId, int ChangeId);

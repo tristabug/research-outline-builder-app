@@ -52,18 +52,12 @@ namespace ResearchOutlineBuilder.Controllers
                 else if (resource.IsArchived)
                     ModelState.AddModelError(nameof(input.ResourceId),
                         $"\"{resource.Title}\" is archived. Restore it in the Resource Library before adding it to a section.");
-                else if (context.SectionResources.Any(sr => sr.SectionId == sectionId && sr.ResourceId == resource.ResourceId))
+                else if (IsInSection(sectionId, resource.ResourceId))
                     ModelState.AddModelError(nameof(input.ResourceId),
                         $"\"{resource.Title}\" is already in {section.Name}.");
             }
 
-            if (!ModelState.IsValid || resource == null)
-            {
-                var model = BuildAddModel(sectionId, input.Type, input.Search)!;
-                model.ResourceId = model.Resources.Any(r => r.ResourceId == input.ResourceId) ? input.ResourceId : null;
-                model.Notes = input.Notes;
-                return View(model);
-            }
+            if (!ModelState.IsValid || resource == null) return AddFormAgain(sectionId, input);
 
             context.SectionResources.Add(new SectionResource
             {
@@ -73,7 +67,20 @@ namespace ResearchOutlineBuilder.Controllers
                 DateAdded = DateTime.Now
             });
             section.Outline.DateModified = DateTime.Now;
-            context.SaveChanges();
+            try
+            {
+                context.SaveChanges();
+            }
+            catch (DbUpdateException) when (IsInSection(sectionId, resource.ResourceId))
+            {
+                // Another request (a double-click on Add, or a second tab) added the same resource
+                // between the check above and this save, and the database's rule that a resource is
+                // in a section only once refused this one. That's the same as the check finding it,
+                // so it gets the same message instead of a crash. Any other failure still throws.
+                context.ChangeTracker.Clear();
+                ModelState.AddModelError(nameof(input.ResourceId), $"\"{resource.Title}\" is already in {section.Name}.");
+                return AddFormAgain(sectionId, input);
+            }
 
             TempData["message"] = $"Added \"{resource.Title}\" to {section.Name}.";
             return RedirectToAction("Details", "Outline",
@@ -122,6 +129,19 @@ namespace ResearchOutlineBuilder.Controllers
 
         // the section plus the resources that can be added to it: active (not archived),
         // not already in this section, narrowed by the type filter and title search
+        // whether the resource is in the section, as saved in the database right now
+        private bool IsInSection(int sectionId, int resourceId) =>
+            context.SectionResources.Any(sr => sr.SectionId == sectionId && sr.ResourceId == resourceId);
+
+        // the Add Resource to Section form again, with what was posted and the errors to fix
+        private ViewResult AddFormAgain(int sectionId, AddResourceViewModel input)
+        {
+            var model = BuildAddModel(sectionId, input.Type, input.Search)!;
+            model.ResourceId = model.Resources.Any(r => r.ResourceId == input.ResourceId) ? input.ResourceId : null;
+            model.Notes = input.Notes;
+            return View(model);
+        }
+
         private AddResourceViewModel? BuildAddModel(int sectionId, ResourceType? type, string? search)
         {
             var section = context.Sections.OwnedBy(UserId)

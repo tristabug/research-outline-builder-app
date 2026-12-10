@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Diagnostics;  // ExceptionHandledType
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;  // HealthCheckOptions
 using Microsoft.AspNetCore.Identity;    // SecurityStampValidatorOptions
 using Microsoft.AspNetCore.Mvc.Authorization;
+using Azure.Monitor.OpenTelemetry.AspNetCore;  // UseAzureMonitor
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Models;
 
@@ -60,6 +62,21 @@ builder.Services.ConfigureApplicationCookie(options =>
         ErrorPages.IsDrawingCrashPage(context.HttpContext) ? Task.CompletedTask : validate(context);
 });
 
+// /health and /health/ready (see Models/HealthEndpoints.cs). Only the database check is
+// registered: /health runs no checks, and /health/ready runs the ones tagged "ready".
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.ReadyTag]);
+
+// Application Insights (Azure Monitor), only where APPLICATIONINSIGHTS_CONNECTION_STRING is set,
+// which is the hosted app's App Service setting. Locally and in the tests it's off. It records each
+// request (the address with query values removed, the result, and how long it took), errors, and
+// log entries at Warning and above (Logging:OpenTelemetry in appsettings.json). It doesn't record
+// SQL, form fields, or the visitor's IP address. What it keeps is on the Privacy page.
+if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
+}
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -116,6 +133,20 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// /health/ready wakes the database, so it's Not Found (the error page) unless the request
+// sends the key (see Models/HealthEndpoints.cs). The key is read on each request, from the
+// HealthChecks:ReadyKey setting (on App Service, the HealthChecks__ReadyKey app setting).
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments(HealthEndpoints.ReadyPath)
+        && !HealthEndpoints.HasReadyKey(context, app.Configuration[HealthEndpoints.KeySetting]))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
+
 // Identity's pages refuse to redirect to another site after logging in (so a link can't send
 // people elsewhere), but they refuse by throwing an error. Drop any ReturnUrl that isn't a
 // page on this site first, so Log in just goes to My Outlines instead.
@@ -152,6 +183,11 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// open without signing in: the sign-in filter only applies to the app's pages (controllers)
+app.MapHealthChecks(HealthEndpoints.Path, new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks(HealthEndpoints.ReadyPath,
+    new HealthCheckOptions { Predicate = check => check.Tags.Contains(HealthEndpoints.ReadyTag) });
+
 // Outline View at /outlines/{id}
 app.MapControllerRoute(
     name: "outline",
@@ -171,6 +207,13 @@ app.MapControllerRoute(
     name: "resources",
     pattern: "resources",
     defaults: new { controller = "Resource", action = "Index" })
+    .WithStaticAssets();
+
+// Resource Details at /resources/{id}
+app.MapControllerRoute(
+    name: "resource",
+    pattern: "resources/{id:int}",
+    defaults: new { controller = "Resource", action = "Details" })
     .WithStaticAssets();
 
 // My Outlines is the home page

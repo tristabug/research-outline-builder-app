@@ -133,6 +133,10 @@ What changed and why, linked to the README's Pages & Data plan where it applies.
 Closes #N
 ```
 
+## Changing a resource
+
+Every change to a resource is recorded in its change log (see the README's Pages & Data). An action that changes a resource calls `ChangeLog` (`Created`, `Edited`, `Archived`, or `Restored`) just before `SaveChanges`, so the change is saved with it, and joins the list in `ChangeLogGuardTests`. That test fails if a form post on the Resource controller isn't on the list, or if an action on it doesn't add exactly one change. Never edit or delete change log rows: they're add-only (only deleting an account removes them).
+
 ## Errors in the app
 
 Error pages are handled once, for the whole app (see Program.cs, `ErrorController`, and `Models/ErrorPages.cs`). In a controller or page, return `NotFound()`, `BadRequest()`, and the like, with no view of their own: the styled error page is drawn for them, with the right status code. Never build an error view by hand.
@@ -148,9 +152,9 @@ Error pages are handled once, for the whole app (see Program.cs, `ErrorControlle
 When every issue in the milestone is closed:
 
 1. Update the README's **Status** and **Backlog** sections and any screenshots (a pull request into `dev`, like any other change).
-2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release. Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
-3. Deploy `main` and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-4. Tag `main` and publish a GitHub Release with notes on what's new.
+2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release, with the release notes in `docs/release-notes/vX.Y.Z.md`, written from [the template](docs/release-notes/TEMPLATE.md) (the [release notes check](#checks-on-pull-requests) fails without them). Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
+3. Run the **Release** workflow on `main` with the version (see [Release with the GitHub pipeline](docs/DEPLOYMENT.md#release-with-the-github-pipeline)). It deploys `main`, waits while you test the version on the hosted app, then tags `main` and publishes the GitHub Release from the notes.
+4. `scripts/release.sh vX.Y.Z --notes docs/release-notes/vX.Y.Z.md` does the same from a terminal: the fallback, and how v1.2 is released (see [Release with the script](docs/DEPLOYMENT.md#release-with-the-script)).
 5. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
 6. Close the milestone.
 
@@ -168,6 +172,58 @@ Work that isn't part of a version's plan (a bug, a docs fix, a chore, a small im
 - **Releases:** like everything else, it merges into `dev` and ships with the next release, so list it in that release's pull request and notes. An urgent fix to the released version goes into `main` instead (see [Branches](#branches-main-and-dev)).
 
 To drop an idea, close its issue with **Close as not planned**.
+
+## Checks on pull requests
+
+Every pull request is checked automatically before it can merge. One person maintains this repo, so **no approving review is required**: GitHub doesn't let you approve your own pull request. The required checks are the gate.
+
+| Check | Workflow | Runs on | Required on | What fails it |
+|---|---|---|---|---|
+| `build-and-test` | [CI](.github/workflows/ci.yml) | Pull requests into `dev` and `main` | `dev`, `main` | Any build warning (they count as errors), a failing test, or a NuGet package with a known vulnerability |
+| `release-notes` | [Release notes](.github/workflows/release-notes.yml) | Pull requests into `main` | `main` | Missing or incomplete release notes (below) |
+| `release-or-hotfix` | [Main branch guard](.github/workflows/guard-main.yml) | Pull requests into `main` | `main` | A pull request into `main` that isn't a release or a hotfix (see [Main branch guard](#main-branch-guard)) |
+
+**CI** runs the same build and tests as `scripts/release.sh`, on GitHub's Ubuntu runners with the .NET 10 SDK:
+
+```bash
+dotnet build ResearchOutlineBuilder.slnx --configuration Release --nologo -warnaserror
+dotnet test ResearchOutlineBuilder.slnx --configuration Release --no-build --nologo
+dotnet list ResearchOutlineBuilder.slnx package --vulnerable --include-transitive
+```
+
+Run them locally to check before pushing. A new push to a pull request cancels its earlier run. To check a branch without a pull request: **Actions → CI → Run workflow**.
+
+**Release notes:** a release or hotfix pull request into `main` adds its notes as `docs/release-notes/vX.Y.Z.md`, written from [the template](docs/release-notes/TEMPLATE.md). The check ([`.github/scripts/check-release-notes.sh`](.github/scripts/check-release-notes.sh)) fails if:
+
+- there isn't exactly one notes file
+- the version is already tagged, or isn't after the last release
+- the version doesn't match a "Release vX.Y" title (which means vX.Y.0)
+- the first line isn't `# vX.Y.Z: <name>`, followed by a one-sentence summary
+- **What's new** (or **Fixed**) or the **Full list** links are missing
+- a vX.Y.0 release has no **Not included yet**
+- the release adds migrations and has no **Upgrading** section
+- anything is left from the template
+
+It runs again when the title is edited. To try it locally:
+
+```bash
+BASE_SHA=origin/main HEAD_SHA=HEAD PR_TITLE="Release v1.3" .github/scripts/check-release-notes.sh
+```
+
+### Rulesets
+
+Set in the repo's **Settings → Rules → Rulesets**:
+
+| Ruleset | Applies to | Rules | Bypass (repo admins) |
+|---|---|---|---|
+| **Protect main** | `main` (the default branch) | No deleting, no force pushes, changes only through a pull request (no approvals required), required checks: `build-and-test`, `release-notes`, `release-or-hotfix` | Only when merging a pull request, from its merge box (see [Main branch guard](#main-branch-guard)) |
+| **Protect dev** | `dev` | No deleting, no force pushes, required check: `build-and-test` | Always. Direct pushes still work, such as merging `main` into `dev` after a hotfix. A pull request's merge box still waits for CI unless you tick the bypass option. |
+
+### Dependabot
+
+[`.github/dependabot.yml`](.github/dependabot.yml) opens pull requests **into `dev`** every Monday to update NuGet packages and the actions the workflows use. Minor and patch updates come together in one pull request for each kind; a major update comes on its own, since it can need code changes. CI checks each one like any other pull request. Merge them as they come, and look more closely at major updates. **Dev branch issues** and **Set current sprint** skip Dependabot's pull requests, since those close no issues and don't get the `PROJECT_TOKEN` secret.
+
+Actions in every workflow are pinned to a full commit SHA, with the version in a comment (`actions/checkout@<sha> # v7.0.1`), so a moved tag can't change what runs. Dependabot keeps the pins up to date.
 
 ## Project automation
 
@@ -204,8 +260,8 @@ The check is **required**: a pull request into `main` can't be merged until it p
 |---|---|
 | Restrict deletions | `main` can't be deleted |
 | Block force pushes | `main`'s history can't be rewritten |
-| Require a pull request before merging | Every change reaches `main` through a pull request; no direct pushes |
-| Require status checks: `release-or-hotfix` | The Main branch guard must pass before merging |
+| Require a pull request before merging (0 approvals) | Every change reaches `main` through a pull request; no direct pushes |
+| Require status checks: `release-or-hotfix`, `build-and-test`, `release-notes` | The Main branch guard, CI, and the release notes check must pass before merging (see [Checks on pull requests](#checks-on-pull-requests)) |
 
 **Bypass:** repository admins (the repo's owner) can bypass the ruleset, but only when merging a pull request: the pull request's merge box shows an option to bypass the rules and merge. Use it only when the check itself is wrong or stuck, for example an urgent fix into `main` before the first release, since `main` doesn't have the check's workflow yet and the check never reports. It can't be used to push to `main` directly.
 

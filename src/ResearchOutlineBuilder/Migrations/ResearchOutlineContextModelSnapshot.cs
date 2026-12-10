@@ -322,6 +322,150 @@ namespace ResearchOutlineBuilder.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChange", b =>
+                {
+                    b.Property<int>("ResourceChangeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ResourceChangeId"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("DateChanged")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ResourceChangeId");
+
+                    b.HasIndex("ResourceId", "DateChanged");
+
+                    b.ToTable("ResourceChanges");
+
+                    b.HasData(
+                        new
+                        {
+                            ResourceChangeId = 1,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 1
+                        },
+                        new
+                        {
+                            ResourceChangeId = 2,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 2
+                        },
+                        new
+                        {
+                            ResourceChangeId = 3,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 3
+                        },
+                        new
+                        {
+                            ResourceChangeId = 4,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 14, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 4
+                        },
+                        new
+                        {
+                            ResourceChangeId = 5,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 5
+                        },
+                        new
+                        {
+                            ResourceChangeId = 6,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 6
+                        },
+                        new
+                        {
+                            ResourceChangeId = 7,
+                            Action = "Created",
+                            DateChanged = new DateTime(2026, 11, 18, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            ResourceId = 7
+                        });
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChangeField", b =>
+                {
+                    b.Property<int>("ResourceChangeFieldId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ResourceChangeFieldId"));
+
+                    b.Property<string>("FieldName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ResourceChangeId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ResourceChangeFieldId");
+
+                    b.HasIndex("ResourceChangeId");
+
+                    b.ToTable("ResourceChangeFields");
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChangeUsage", b =>
+                {
+                    b.Property<int>("ResourceChangeUsageId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ResourceChangeUsageId"));
+
+                    b.Property<int?>("OutlineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OutlineTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ResourceChangeId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SectionName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("ResourceChangeUsageId");
+
+                    b.HasIndex("OutlineId");
+
+                    b.HasIndex("ResourceChangeId");
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("ResourceChangeUsages");
+                });
+
             modelBuilder.Entity("ResearchOutlineBuilder.Models.Section", b =>
                 {
                     b.Property<int>("SectionId")
@@ -759,6 +903,52 @@ namespace ResearchOutlineBuilder.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChange", b =>
+                {
+                    b.HasOne("ResearchOutlineBuilder.Models.Resource", "Resource")
+                        .WithMany("Changes")
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Resource");
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChangeField", b =>
+                {
+                    b.HasOne("ResearchOutlineBuilder.Models.ResourceChange", "ResourceChange")
+                        .WithMany("Fields")
+                        .HasForeignKey("ResourceChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ResourceChange");
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChangeUsage", b =>
+                {
+                    b.HasOne("ResearchOutlineBuilder.Models.Outline", "Outline")
+                        .WithMany()
+                        .HasForeignKey("OutlineId");
+
+                    b.HasOne("ResearchOutlineBuilder.Models.ResourceChange", "ResourceChange")
+                        .WithMany("Usages")
+                        .HasForeignKey("ResourceChangeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ResearchOutlineBuilder.Models.Section", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Outline");
+
+                    b.Navigation("ResourceChange");
+
+                    b.Navigation("Section");
+                });
+
             modelBuilder.Entity("ResearchOutlineBuilder.Models.Section", b =>
                 {
                     b.HasOne("ResearchOutlineBuilder.Models.Outline", "Outline")
@@ -796,7 +986,16 @@ namespace ResearchOutlineBuilder.Migrations
 
             modelBuilder.Entity("ResearchOutlineBuilder.Models.Resource", b =>
                 {
+                    b.Navigation("Changes");
+
                     b.Navigation("SectionResources");
+                });
+
+            modelBuilder.Entity("ResearchOutlineBuilder.Models.ResourceChange", b =>
+                {
+                    b.Navigation("Fields");
+
+                    b.Navigation("Usages");
                 });
 
             modelBuilder.Entity("ResearchOutlineBuilder.Models.Section", b =>

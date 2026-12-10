@@ -36,6 +36,7 @@ namespace ResearchOutlineBuilder.Models
         [ValidateNever]
         public ApplicationUser? User { get; set; }
         public ICollection<SectionResource> SectionResources { get; set; } = new List<SectionResource>();
+        public ICollection<ResourceChange> Changes { get; set; } = new List<ResourceChange>();
 
         // display helpers (read-only, not stored in the database)
         public string TypeName => ResourceType switch

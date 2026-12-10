@@ -127,6 +127,15 @@ namespace ResearchOutlineBuilder.Controllers
             var existing = context.Outlines.OwnedBy(UserId).FirstOrDefault(o => o.OutlineId == outline.OutlineId);
             if (existing == null) return NotFound();
 
+            // The change log keeps its record of this outline, with the outline's ID cleared (its
+            // title was copied in). The database can't clear it on its own here (see
+            // ConfigureResourceChangeUsages), so it's cleared in the same save as the delete.
+            // Usage rows for the outline's sections are cleared by the database.
+            foreach (var usage in context.ResourceChangeUsages.Where(u => u.OutlineId == existing.OutlineId))
+            {
+                usage.OutlineId = null;
+            }
+
             context.Outlines.Remove(existing);
             context.SaveChanges();
 
