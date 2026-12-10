@@ -1,6 +1,40 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Privacy";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="col-lg-8">
+    <h1 class="h3 mb-3">Privacy</h1>
+
+    <p>Research Outline Builder keeps only what it needs to work, and only you can see your data.</p>
+
+    <h2 class="h5 mt-4">What the app stores</h2>
+    <ul>
+        <li><strong>Your account:</strong> your email address and your password, stored only as a hash (the password itself is never kept), plus when you registered and a count of recent wrong passwords for the sign-in lockout.</li>
+        <li><strong>Your outlines</strong>, their sections, and the notes you write in them.</li>
+        <li><strong>Your Resource Library</strong>, including archived resources.</li>
+        <li><strong>Each resource's change log:</strong> when it was created, edited, archived, or restored, the old and new value of each field an edit changed, and the outlines and sections it was in at the time.</li>
+    </ul>
+
+    <h2 class="h5 mt-4">Cookies</h2>
+    <p>The app uses a cookie to keep you signed in, and another to protect its forms from being sent by other sites. It has no ads, analytics, or tracking.</p>
+
+    <h2 class="h5 mt-4">Email</h2>
+    <p>The app never sends email, and your address is never shared.</p>
+
+    <h2 class="h5 mt-4">Error logs</h2>
+    <p>If something goes wrong, the error is logged with a reference number so it can be fixed. Error logs are kept for a few days.</p>
+
+    <h2 class="h5 mt-4">Deleting your account</h2>
+    <p>
+        Deleting your account deletes all of it for good: your account, your outlines and their sections,
+        and every resource (archived ones too) with its change history. You can do that from your account settings
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <span>(<a asp-area="Identity" asp-page="/Account/Manage/DeleteAccount">Delete account</a>).</span>
+        }
+        else
+        {
+            <span>(after you log in, choose your email in the navbar, then Delete account).</span>
+        }
+    </p>
+</div>

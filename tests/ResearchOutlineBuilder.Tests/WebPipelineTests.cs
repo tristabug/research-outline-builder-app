@@ -77,6 +77,34 @@ public class WebPipelineTests
     }
 
     [Fact]
+    public async Task Privacy_says_what_the_app_stores_and_that_deleting_your_account_deletes_it()
+    {
+        using var db = new TestDatabase();
+        using var app = new TestApp(db);
+        using var browser = app.CreateBrowser();
+
+        string html = await browser.GetStringAsync("/home/privacy");
+
+        Assert.Contains("stored only as a hash", html);
+        Assert.Contains("change log", html);
+        Assert.Contains("Deleting your account deletes all of it", html);
+        Assert.DoesNotContain("Use this page to detail", html);   // the template's placeholder is gone
+    }
+
+    [Fact]
+    public async Task Privacy_links_to_Delete_account_when_youre_signed_in()
+    {
+        using var db = new TestDatabase();
+        using var app = new TestApp(db);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+
+        string html = await browser.GetStringAsync("/home/privacy");
+
+        Assert.Contains("href=\"/identity/account/manage/deleteaccount\"", html);
+    }
+
+    [Fact]
     public async Task The_first_account_to_register_takes_over_the_sample_data()
     {
         using var db = new TestDatabase();
