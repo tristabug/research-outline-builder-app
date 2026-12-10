@@ -1,0 +1,36 @@
+# Checks the release notes in every pull request into main (a release, or a hotfix)
+# against docs/release-notes/TEMPLATE.md, so the release pipeline can publish them
+# as they are. Runs again when the title changes, since "Release vX.Y" sets the
+# version. Its release-notes check is required by the Protect main ruleset.
+# See "CI checks" in CONTRIBUTING.md.
+name: Release notes
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-notes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  release-notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the whole history and the tags: the check compares with the last release
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the release notes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: .github/scripts/check-release-notes.sh
