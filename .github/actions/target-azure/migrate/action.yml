@@ -1,0 +1,25 @@
+# Apply a release's migrations (Azure). The job must have built the project in
+# Release and installed dotnet-ef. The checks are scripts/lib/migrations.sh's,
+# shared with scripts/release.sh: what's pending on the database must be exactly
+# the release's migrations, or nothing is applied. Already applied (a re-run)
+# counts as done.
+name: Migrate (Azure)
+description: Apply the release's migrations to the hosted database
+
+inputs:
+  migrations:
+    description: The migration ids, from scripts/lib/detect-migrations.sh
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MIGRATIONS: ${{ inputs.migrations }}
+        AZ: ${{ github.action_path }}/../azure.sh
+      run: |
+        bash "$AZ" open-firewall
+        bash "$AZ" connection-string
+        echo "Checking the hosted database (if it was paused, this waits while it resumes)..."
+        CONN="$(cat "$RUNNER_TEMP/conn")" bash scripts/lib/migrations.sh apply "$MIGRATIONS"

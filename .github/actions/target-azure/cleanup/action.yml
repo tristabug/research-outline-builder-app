@@ -1,0 +1,12 @@
+# Undo what back up and migrate opened (Azure): the runner's database firewall rule
+# and the connection string file. The workflow runs it even when a step failed.
+name: Clean up (Azure)
+description: Remove the runner's database firewall rule
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        AZ: ${{ github.action_path }}/../azure.sh
+      run: bash "$AZ" close-firewall

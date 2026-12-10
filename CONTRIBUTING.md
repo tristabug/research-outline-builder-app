@@ -152,11 +152,9 @@ Error pages are handled once, for the whole app (see Program.cs, `ErrorControlle
 When every issue in the milestone is closed:
 
 1. Update the README's **Status** and **Backlog** sections and any screenshots (a pull request into `dev`, like any other change).
-2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release. Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
-3. Deploy `main` and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-4. Tag `main` and publish a GitHub Release with notes on what's new.
-
-   `scripts/release.sh vX.Y.Z` does steps 3 and 4 in one run, asking before each step that changes something live (see [Release with the script](docs/DEPLOYMENT.md#release-with-the-script)).
+2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release, with the release notes in `docs/release-notes/vX.Y.Z.md`, written from [the template](docs/release-notes/TEMPLATE.md) (the [release notes check](#checks-on-pull-requests) fails without them). Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
+3. Run the **Release** workflow on `main` with the version (see [Release with the GitHub pipeline](docs/DEPLOYMENT.md#release-with-the-github-pipeline)). It deploys `main`, waits while you test the version on the hosted app, then tags `main` and publishes the GitHub Release from the notes.
+4. `scripts/release.sh vX.Y.Z --notes docs/release-notes/vX.Y.Z.md` does the same from a terminal: the fallback, and how v1.2 is released (see [Release with the script](docs/DEPLOYMENT.md#release-with-the-script)).
 5. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
 6. Close the milestone.
 

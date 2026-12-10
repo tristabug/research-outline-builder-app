@@ -10,7 +10,9 @@ How the hosted app is set up and how to deploy a new version of it. For running 
 | Sign-in | The app's own accounts (ASP.NET Core Identity), stored in the database. Before v1.1 the app had no login, so App Service authentication with Microsoft sign-in guarded the whole site; it was turned off at the v1.1 release on 2026-12-08 (see [Releasing v1.1](#releasing-v11-one-time-done-2026-12-08)). |
 | Database | Azure SQL Database, serverless tier, with auto-pause on. After a while with no use the database pauses, and the first connection afterward waits for it to resume (about a minute). The app retries the connection during that time instead of showing the error page. |
 | Connection string | Set on the web app under **Settings → Environment variables → Connection strings**, named `ResearchOutlineContext`. It overrides the one in `appsettings.json`. It's never stored in the repo. |
-| Deploys | By hand, from a Mac or Linux terminal, as a zip of the published app. There's no automatic deploy from GitHub. |
+| Deploys | A zip of the published app, deployed by the [Release workflow](#release-with-the-github-pipeline) in GitHub Actions (from v1.3 on), or from a terminal with [`scripts/release.sh`](#release-with-the-script). Never automatically on a merge. |
+| Health checks | `/health` (the app is running; never touches the database) and `/health/ready` (the database answers; only with the key in the `HealthChecks__ReadyKey` app setting, sent as an `X-Health-Key` header). From v1.2. |
+| Diagnostics | Application Insights, through the `APPLICATIONINSIGHTS_CONNECTION_STRING` app setting: requests, errors, and warnings, kept 30 days in a Log Analytics workspace capped at 0.1 GB a day (inside the free allowance). An alert emails on an unusual rise in failed requests. From v1.2. |
 
 The real resource names (resource group, web app, SQL server, database) aren't kept in this repo. Keep them in a local file, as described next.
 
@@ -29,7 +31,21 @@ The real resource names (resource group, web app, SQL server, database) aren't k
 
 Each time you deploy, paste that block into the terminal first. Every command below uses those variables. The commands have no comments on the same line, because zsh (the macOS terminal) passes a pasted `# comment` to the command as arguments. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
+## Release with the GitHub pipeline
+
+The usual way to release, from v1.3 on: the [Release workflow](../.github/workflows/release.yml) runs the same steps as the script in GitHub Actions, with two approvals instead of terminal prompts, an encrypted backup before any migration, and the rollback SQL attached to the Release. GitHub only offers it once the workflow is on `main`, which happens with the v1.2 release, so v1.2 itself is released with the script.
+
+```bash
+gh workflow run release.yml --ref main -f version=v1.3.0
+gh run watch
+```
+
+Or **Actions → Release → Run workflow**. Every step, the two gates, and what to do when something goes wrong are in [the release cheat sheet](RELEASE_CHEATSHEET.md); why it works this way is in [the plan](RELEASE_PIPELINE_PLAN.md). The setup it needs (the Azure sign-in, the `production` and `release-signoff` environments, and their secrets) is in its [Setup reference](RELEASE_CHEATSHEET.md#setup-reference).
+
 ## Release with the script
+
+The fallback, for when GitHub Actions is down, and the way v1.2 is released. It uses the same checks as the pipeline (`scripts/lib/`) but takes no encrypted backup: note the time before a release with migrations, as the restore point.
+
 
 [`scripts/release.sh`](../scripts/release.sh) does a whole release in one run: the steps in [Deploy a new version](#deploy-a-new-version) and [Database migrations](#database-migrations) below, then the tag and the GitHub Release. Run it from `main` after the "Release vX.Y" pull request is merged:
 
@@ -147,7 +163,7 @@ az webapp log config -g "$RG" -n "$APP" --docker-container-logging filesystem
 
 ## Releasing v1.2
 
-v1.2 adds the change log and the Resource Details page. It's an ordinary deploy with migrations: no settings change, and nothing to do in the portal besides the firewall rule for the migrations.
+v1.2 adds the change log and the Resource Details page, plus the health checks and Application Insights. It's an ordinary deploy with migrations, released with [the script](#release-with-the-script). Its two new app settings, `HealthChecks__ReadyKey` and `APPLICATIONINSIGHTS_CONNECTION_STRING`, are already set (2026-12-10), so there's nothing to do in the portal besides the firewall rule for the migrations.
 
 **1. Note the time.** If a migration goes wrong, the database can be restored to a moment before it (in the portal, the database's **Restore** button).
 
@@ -165,7 +181,9 @@ Deploy right after (step 3). Until the new code is running, deleting an account 
 - Each row has **View**, **Edit**, and **Archive** (or **Restore** on the Archived tab) under **Actions**
 - **View** on any resource opens Resource Details, at `/resources/{id}`, with its fields, where it's used, and a **Created** entry dated when it was created
 - Edit a field and save: you're back on Resource Details, and the newest entry is **Edited**, with the field's label and its old and new values. Change it back the same way if you like: that's another Edited entry, since the log only adds
-- The **Privacy** page (footer) describes what the app stores
+- The **Privacy** page (footer) describes what the app stores, including the new **Diagnostics** section
+- `/health` answers `Healthy`. The script's smoke test also checks `/health/ready` with the key, so it printed "the app reaches its database"
+- In the portal, Application Insights → **Live metrics** shows requests while you click around
 
 **5. Update `docs/DEPLOYMENT.local.md`:** add v1.2.0 to the Releases table.
 

@@ -1,6 +1,6 @@
 # Release Pipeline Plan
 
-**Status:** Phase 1 done (2026-12-10); Phase 2 not started. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
+**Status:** Phase 1 done; Phase 2 built (2026-12-10). The pipeline is first used for v1.3, once the v1.2 release brings it to `main`. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
 
 This plan moves releases from [`scripts/release.sh`](../scripts/release.sh), which runs on one person's machine, into GitHub Actions. The steps stay in the same order, and approvals in GitHub take the place of the script's "press Enter to continue" prompts. The app is hosted on Azure today and will move to a self-hosted server later, so the parts that depend on the host are kept separate and can be swapped.
 
@@ -53,7 +53,7 @@ The steps are the same as in `release.sh` today; what changes is where they run.
  │  Checks: on main, tag is new, version format is right             │
  │  Find new migrations since the last tag                           │
  │  Build (any warning fails it) + tests + vulnerable-package check  │
- │  Publish the app zip, migration bundle, rollback SQL → artifacts  │
+ │  Publish the app zip and the rollback SQL → artifacts             │
  └──────────────────────────────┬────────────────────────────────────┘
                                 │
               ⏸ GATE 1: approve the release ("production" environment)
@@ -64,7 +64,7 @@ The steps are the same as in `release.sh` today; what changes is where they run.
  └──────────────────────────────┬────────────────────────────────────┘
  ┌─ 3. Migrate ─────────────────▼─── only if there are migrations ──┐
  │  Pending on the database must match what git found, or it stops   │
- │  Run the migration bundle                                         │
+ │  Apply them with dotnet ef (scripts/lib/migrations.sh)            │
  └──────────────────────────────┬────────────────────────────────────┘
  ┌─ 4. Deploy ──────────────────▼─── (depends on the target) ───────┐
  │  Deploy the same zip that was tested in step 1                    │
@@ -101,9 +101,11 @@ Only three steps depend on where the app is hosted: **back up**, **migrate**, an
     release.yml                # the pipeline above; doesn't depend on the host
   actions/
     target-azure/
+      azure.sh                 # firewall rule for the runner, connection string
       backup/action.yml
       migrate/action.yml
       deploy/action.yml
+      cleanup/action.yml       # removes the firewall rule, even after a failure
     target-selfhost/           # added in Phase 4
       backup/action.yml
       migrate/action.yml
@@ -112,7 +114,7 @@ scripts/
   release.sh                   # the fallback; calls the same scripts below
   lib/
     detect-migrations.sh       # used by both the workflow and release.sh
-    check-pending.sh
+    migrations.sh              # check, apply, and the rollback SQL
     smoke-test.sh
 ```
 
@@ -134,10 +136,10 @@ The runner is chosen the same way: `runs-on: ${{ vars.DEPLOY_TARGET == 'selfhost
 | Step | Takes | Gives back | Azure version | Self-hosted version (Phase 4) |
 |---|---|---|---|---|
 | **backup** | version, whether there are migrations | `restore_point` (UTC time), `backup_id` | Records the time for Azure's automatic point-in-time restore. If there are migrations: exports a BACPAC with `sqlpackage`, encrypts it, and saves it as a run artifact. | `BACKUP DATABASE` to a dated `.bak`, then a copy off the server |
-| **migrate** | migration bundle, the migration list from git | the migrations applied | Adds a firewall rule for the runner's IP, reads the connection string from the web app, runs the bundle, then removes the rule (even if a step fails) | Runs the bundle against the local database; no firewall step |
+| **migrate** | the migration list from git (the job has built the project and installed dotnet-ef) | the migrations applied | Adds a firewall rule for the runner's IP, reads the connection string from the web app, runs `scripts/lib/migrations.sh apply`; the cleanup step removes the rule (even if a step fails) | Runs `scripts/lib/migrations.sh apply` against the local database; no firewall step |
 | **deploy** | app zip, version | `app_url` | `az webapp deploy --type zip --clean true` | Unzips to `releases/<version>/`, switches the `current` symlink, restarts the service. Rolling back means switching the symlink back. |
 
-**What stays the same on both targets:** the zip is framework-dependent .NET, which runs anywhere .NET 10 is installed. The migration bundle is built for `linux-x64`, which suits both App Service on Linux and a Linux server. If the server isn't Linux on x64, change that one build option.
+**What stays the same on both targets:** the zip is framework-dependent .NET, which runs anywhere .NET 10 is installed, and the migrations run with `dotnet ef` from the same commit, through the same `scripts/lib/migrations.sh` as `release.sh`.
 
 ## Knowing when a release has migrations
 
@@ -190,7 +192,7 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
 
 - **Azure sign-in:** an Entra app registration with a federated credential that trusts **only** `repo:tristabug/research-outline-builder-app:environment:production`. A pull request from a fork, or any other branch or workflow, can't use it.
 - **Least access:** that identity gets only what the pipeline needs: *Website Contributor* on the web app (deploy, read the connection string) and *SQL Server Contributor* on the SQL server (firewall rules). It gets nothing across the whole subscription.
-- **Resource names stay out of the logs:** `RG`, `APP`, `SQL_SERVER`, and `SQL_DB` are stored as **environment secrets**, not variables, so they're masked in the public logs. That keeps them as private as `DEPLOYMENT.local.md` does today. The Azure client, tenant, and subscription IDs are environment secrets too. The connection string is read at run time, masked with `::add-mask::`, and never saved. `BACKUP_PASSPHRASE` encrypts the full backups (see [Database backups and rollback](#database-backups-and-rollback)).
+- **Resource names stay out of the logs:** `RG`, `APP`, `SQL_SERVER`, and `SQL_DB` are stored as **environment secrets**, not variables, so they're masked in the public logs. That keeps them as private as `DEPLOYMENT.local.md` does today. The Azure client, tenant, and subscription IDs are environment secrets too. The connection string is read at run time, masked with `::add-mask::`, and never saved. `BACKUP_PASSPHRASE` encrypts the full backups (see [Database backups and rollback](#database-backups-and-rollback)). `HEALTH_READY_KEY` is the key for `/health/ready`, the same value as the web app's `HealthChecks__ReadyKey` setting; without it, that endpoint is Not Found, so nobody else can keep the database awake with it.
 - **Environments:**
   - `production`: you are the required reviewer, deploys only from `main` and `v*` tags (tags, for `redeploy`), and it holds the secrets above.
   - `release-signoff`: you are the required reviewer, and it holds no secrets.
@@ -217,21 +219,23 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
 
 App changes (a pull request into `dev`, then released the usual way):
 
-- [ ] Health checks: `/health` (only that the app is running; it doesn't touch the database, so an uptime monitor won't keep the serverless database awake and running up costs) and `/health/ready` (checks the database; only the pipeline calls it)
-- [ ] Application Insights for errors and request failures, using the free monthly allowance, with an alert on a jump in failed requests
+- [x] Health checks: `/health` (only that the app is running; it doesn't touch the database, so an uptime monitor won't keep the serverless database awake and running up costs) and `/health/ready` (checks the database; only the pipeline calls it)
+- [x] Application Insights for errors and request failures, using the free monthly allowance, with an alert on a jump in failed requests
 
 Pipeline:
 
-- [ ] Move the logic both use into `scripts/lib/` (detecting migrations, checking pending migrations, the smoke test), and have `release.sh` call those scripts
-- [ ] Azure: an app registration with the federated credential and the role assignments in [Security](#security)
-- [ ] GitHub: the `production` and `release-signoff` environments, the secrets, and `DEPLOY_TARGET=azure`
-- [ ] `.github/actions/target-azure/{backup,migrate,deploy}`
-- [ ] `release.yml`, with a `dry_run` input that runs everything up to Gate 1 and stops before anything outside GitHub changes, and a `redeploy` input that deploys an existing tag with no migrations, tag, or Release
+- [x] Move the logic both use into `scripts/lib/` (detecting migrations, checking pending migrations, the smoke test), and have `release.sh` call those scripts
+- [x] Azure: an app registration with the federated credential and the role assignments in [Security](#security)
+- [x] GitHub: the `production` and `release-signoff` environments, the secrets, and `DEPLOY_TARGET=azure`
+- [x] `.github/actions/target-azure/{backup,migrate,deploy}`
+- [x] `release.yml`, with a `dry_run` input that runs everything up to Gate 1 and stops before anything outside GitHub changes, and a `redeploy` input that deploys an existing tag with no migrations, tag, or Release
 - [ ] Generate `BACKUP_PASSPHRASE` and save it in the environment and in your password manager
-- [ ] Step 6 publishes `docs/release-notes/vX.Y.Z.md` as the Release, or a draft if the file is missing
-- [ ] Docs: update [Releasing a version](../CONTRIBUTING.md#releasing-a-version) so the Release pull request includes the notes file; rewrite DEPLOYMENT.md so the pipeline is the usual way to release and `release.sh` is the fallback, and finish the two release checklists
+- [x] Step 6 publishes `docs/release-notes/vX.Y.Z.md` as the Release, or a draft if the file is missing
+- [x] Docs: update [Releasing a version](../CONTRIBUTING.md#releasing-a-version) so the Release pull request includes the notes file; rewrite DEPLOYMENT.md so the pipeline is the usual way to release and `release.sh` is the fallback, and finish the two release checklists
 
 **Done when:** a real release runs from the Actions tab from start to finish, with both gates, and the restore drill has passed.
+
+**Built 2026-12-10:** the health checks (#106), Application Insights with the Privacy page's Diagnostics section and a free Failure Anomalies email alert (#108), `release.sh` (#107), and the pipeline itself (this file's pull request). The Azure and GitHub setup is done. Left: `BACKUP_PASSPHRASE`, releasing v1.2 with `release.sh` (which brings the workflow to `main`), then the first run at v1.3 and the restore drill.
 
 ### Phase 3: Later, if it's needed
 
@@ -276,4 +280,8 @@ Release notes follow a fixed standard, so Claude writes and publishes them, and 
 | 2026-12-10 | A `redeploy` option deploys an earlier tag without migrating or tagging, as the way back when only the code is broken. |
 | 2026-12-10 | One person maintains this repo: pull requests need no approving reviews, and the release gates are self-approved (Prevent self-review off). |
 | 2026-12-10 | Phase 1 done: CI, the release notes check, Dependabot, pinned actions, and the Protect dev ruleset. Protect main now requires `build-and-test` and `release-notes`. |
+| 2026-12-10 | Migrations run with `dotnet ef` from the same commit, not a migration bundle, so the pipeline and `release.sh` share `scripts/lib/migrations.sh`. |
+| 2026-12-10 | `/health/ready` needs a key (`HEALTH_READY_KEY`), since it wakes the database and would otherwise let anyone keep it awake. |
+| 2026-12-10 | Application Insights is added, with the Privacy page rewritten to say what it records and that it's kept 30 days. The workspace is capped at 0.1 GB a day, and the free Failure Anomalies alert emails a personal address. |
+| 2026-12-10 | Steps 2–5 are one job, so Gate 1 is one approval. A dry run works from any branch; a release only from `main`; a redeploy only from its tag. |
 | 2026-12-10 | This plan stays as the record of decisions once it's built. DEPLOYMENT.md holds the how-to. |

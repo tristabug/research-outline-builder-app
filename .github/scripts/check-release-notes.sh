@@ -17,8 +17,8 @@
 
 set -euo pipefail
 
-: "${BASE_SHA:?Set BASE_SHA to the pull request's base commit}"
-: "${HEAD_SHA:?Set HEAD_SHA to the pull request's head commit}"
+: "${BASE_SHA:?Set BASE_SHA to the base commit of the pull request}"
+: "${HEAD_SHA:?Set HEAD_SHA to the head commit of the pull request}"
 PR_TITLE="${PR_TITLE:-}"
 
 NOTES_DIR="docs/release-notes"

@@ -1,0 +1,395 @@
+# Releases main to production, or redeploys an earlier version. Started by hand:
+# Actions → Release → Run workflow (or gh workflow run release.yml). See
+# docs/RELEASE_CHEATSHEET.md for how to run it, and docs/RELEASE_PIPELINE_PLAN.md
+# for why it works this way.
+#
+#   1. Prepare      checks, build, tests, the app zip, migrations found, rollback SQL
+#   ⏸ Gate 1       approve the "production" environment
+#   2–5. Deploy     back up · migrate · deploy · smoke test (one job, so one approval)
+#   ⏸ Gate 2       check the live app by hand, then approve "release-signoff"
+#   6. Release      tag main and publish the GitHub Release
+#
+# Only the back up, migrate, deploy, and clean up steps depend on the host; they're
+# in .github/actions/target-<DEPLOY_TARGET>/. scripts/release.sh is the fallback
+# that does the same steps from a terminal, using the same scripts/lib.
+#
+# GitHub only offers "Run workflow" for workflows on the default branch (main), so
+# changes to this file take effect at the next release that reaches main.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. v1.3.0 (for a redeploy, the tag you chose under 'Use workflow from')"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run: build, test, and package only; stop before Gate 1 (works from any branch)"
+        type: boolean
+        default: false
+      redeploy:
+        description: "Redeploy that existing tag: no migrations, no new tag or Release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# one release at a time; a second run waits instead of cancelling the first
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_VERSION: 10.0.x
+  # dotnet-ef must match the EF Core packages' version (src/ResearchOutlineBuilder.csproj)
+  EF_VERSION: 10.0.16
+
+jobs:
+  prepare:
+    name: 1. Prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+      prev-tag: ${{ steps.check.outputs.prev-tag }}
+      notes-file: ${{ steps.check.outputs.notes-file }}
+      release-name: ${{ steps.check.outputs.release-name }}
+      migrations: ${{ steps.migrations.outputs.migrations }}
+      has-migrations: ${{ steps.migrations.outputs.has-migrations }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the history and the tags: finding the last release and its migrations needs them
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the version and where this runs
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REDEPLOY: ${{ inputs.redeploy }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "::error title=Can't release::$1"; exit 1; }
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The version should look like v1.3.0, not $VERSION."
+
+          if [ "$REDEPLOY" = true ]; then
+            [ "$REF" = "refs/tags/$VERSION" ] \
+              || fail "A redeploy runs from the tag itself: choose 'Use workflow from' → Tags → $VERSION (it ran from $REF)."
+            echo "Redeploying $VERSION"
+          else
+            if [ "$REF" != "refs/heads/main" ] && [ "$DRY_RUN" != true ]; then
+              fail "A release runs from main (it ran from $REF). Other branches can only do a dry run."
+            fi
+            git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null && fail "$VERSION is already tagged."
+            gh release view "$VERSION" >/dev/null 2>&1 && fail "A GitHub Release for $VERSION already exists."
+          fi
+
+          # the last release: the highest vX.Y.Z tag below this version
+          prev=""
+          for tag in $(git tag -l 'v[0-9]*' --sort=-v:refname); do
+            [ "$tag" = "$VERSION" ] && continue
+            if [ "$(printf '%s\n%s\n' "$tag" "$VERSION" | sort -V | head -1)" = "$tag" ]; then prev="$tag"; break; fi
+          done
+
+          # the Release's name comes from the notes' first line ("# v1.3.0: Name")
+          notes="docs/release-notes/$VERSION.md"
+          if [ -f "$notes" ]; then
+            name="$(head -1 "$notes" | sed 's/^# *//')"
+          else
+            notes=""; name="$VERSION"
+            [ "$REDEPLOY" = true ] || echo "::warning title=No release notes::There's no docs/release-notes/$VERSION.md, so step 6 creates a draft Release for you to finish."
+          fi
+
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "prev-tag=$prev"
+            echo "notes-file=$notes"
+            echo "release-name=$name"
+          } >>"$GITHUB_OUTPUT"
+          echo "Commit: $(git log --oneline -1)"
+          echo "Last release: ${prev:-none}"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build (warnings are errors)
+        run: dotnet build ResearchOutlineBuilder.slnx --configuration Release --nologo -warnaserror
+
+      - name: Test
+        run: dotnet test ResearchOutlineBuilder.slnx --configuration Release --no-build --nologo
+
+      - name: Find the migrations this release adds
+        id: migrations
+        env:
+          PREV_TAG: ${{ steps.check.outputs.prev-tag }}
+          REDEPLOY: ${{ inputs.redeploy }}
+        run: |
+          if [ "$REDEPLOY" = true ]; then
+            echo "A redeploy never migrates."; list=""
+          else
+            list="$(bash scripts/lib/detect-migrations.sh "$PREV_TAG")"
+          fi
+          echo "migrations=$(echo $list)" >>"$GITHUB_OUTPUT"
+          if [ -n "$list" ]; then
+            echo "has-migrations=true" >>"$GITHUB_OUTPUT"
+            echo "This release adds:"; printf '  %s\n' $list
+          else
+            echo "has-migrations=false" >>"$GITHUB_OUTPUT"
+            echo "No new migrations."
+          fi
+
+      - name: Publish and zip the app
+        run: |
+          dotnet publish src/ResearchOutlineBuilder --configuration Release --nologo --no-build -o "$RUNNER_TEMP/publish"
+          settings="$(cd "$RUNNER_TEMP/publish" && ls appsettings*.json)"
+          [ "$settings" = "appsettings.json" ] || { echo "::error::The publish output has other settings files: $settings"; exit 1; }
+          (cd "$RUNNER_TEMP/publish" && zip -rq "$RUNNER_TEMP/app.zip" .)
+          echo "Zipped: $(du -h "$RUNNER_TEMP/app.zip" | cut -f1)"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ inputs.version }}
+          path: ${{ runner.temp }}/app.zip
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Write the rollback SQL
+        if: steps.migrations.outputs.has-migrations == 'true'
+        env:
+          MIGRATIONS: ${{ steps.migrations.outputs.migrations }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          dotnet tool install --global dotnet-ef --version "$EF_VERSION" >/dev/null
+          mkdir -p "$RUNNER_TEMP/rollback"
+          bash scripts/lib/migrations.sh rollback "$MIGRATIONS" "$RUNNER_TEMP/rollback/rollback-$VERSION.sql"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.migrations.outputs.has-migrations == 'true'
+        with:
+          name: rollback-${{ inputs.version }}
+          path: ${{ runner.temp }}/rollback/
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Summary
+        env:
+          VERSION: ${{ inputs.version }}
+          NAME: ${{ steps.check.outputs.release-name }}
+          PREV: ${{ steps.check.outputs.prev-tag }}
+          MIGRATIONS: ${{ steps.migrations.outputs.migrations }}
+          NOTES: ${{ steps.check.outputs.notes-file }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REDEPLOY: ${{ inputs.redeploy }}
+        run: |
+          {
+            echo "## $NAME"
+            [ "$REDEPLOY" = true ] && echo "**Redeploy** of an existing tag: no backup, migrations, tag, or Release."
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$(git log --oneline -1)\` |"
+            echo "| Last release | ${PREV:-none} |"
+            echo "| Build and tests | passed |"
+            echo "| New migrations | ${MIGRATIONS:-none} |"
+            echo "| Release notes | ${NOTES:-none: step 6 makes a draft} |"
+            echo
+            if [ "$DRY_RUN" = true ]; then
+              echo "**Dry run:** stopped here. Nothing outside GitHub changed."
+            elif [ -n "$MIGRATIONS" ]; then
+              echo "**At Gate 1:** this release changes the database. The rollback SQL is in this run's artifacts; read it before approving."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: 2–5. Back up, migrate, deploy, smoke test
+    needs: prepare
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    # Gate 1: waits for approval of the production environment, which holds the secrets
+    environment: production
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write   # signs in to Azure with OIDC; no Azure password is stored
+    env:
+      RG: ${{ secrets.RG }}
+      APP: ${{ secrets.APP }}
+      SQL_SERVER: ${{ secrets.SQL_SERVER }}
+      SQL_DB: ${{ secrets.SQL_DB }}
+      HAS_MIGRATIONS: ${{ needs.prepare.outputs.has-migrations }}
+    steps:
+      - name: Check the deploy target
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+        run: |
+          case "$DEPLOY_TARGET" in
+            azure) echo "Deploying to Azure" ;;
+            *) echo "::error::DEPLOY_TARGET is '${DEPLOY_TARGET}'. Only 'azure' is built so far (selfhost is Phase 4 of the plan)."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-${{ inputs.version }}
+          path: ${{ runner.temp }}/app
+
+      # the migrations run with dotnet ef, from the same commit
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: env.HAS_MIGRATIONS == 'true'
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Build for the migrations
+        if: env.HAS_MIGRATIONS == 'true'
+        run: |
+          dotnet tool install --global dotnet-ef --version "$EF_VERSION" >/dev/null
+          dotnet build src/ResearchOutlineBuilder --configuration Release --nologo -v q
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: vars.DEPLOY_TARGET == 'azure'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: 2. Back up
+        id: backup
+        if: vars.DEPLOY_TARGET == 'azure' && !inputs.redeploy
+        uses: ./.github/actions/target-azure/backup
+        with:
+          version: ${{ inputs.version }}
+          has-migrations: ${{ env.HAS_MIGRATIONS }}
+          passphrase: ${{ secrets.BACKUP_PASSPHRASE }}
+
+      - name: Keep the encrypted backup
+        if: steps.backup.outputs.backup-file != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-backup-${{ inputs.version }}
+          path: ${{ steps.backup.outputs.backup-file }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: 3. Migrate
+        id: migrate
+        if: vars.DEPLOY_TARGET == 'azure' && env.HAS_MIGRATIONS == 'true' && !inputs.redeploy
+        uses: ./.github/actions/target-azure/migrate
+        with:
+          migrations: ${{ needs.prepare.outputs.migrations }}
+
+      - name: 4. Deploy
+        id: deploy
+        if: vars.DEPLOY_TARGET == 'azure'
+        uses: ./.github/actions/target-azure/deploy
+        with:
+          package: ${{ runner.temp }}/app/app.zip
+
+      - name: 5. Smoke test
+        env:
+          HEALTH_READY_KEY: ${{ secrets.HEALTH_READY_KEY }}
+          APP_URL: ${{ steps.deploy.outputs.app-url }}
+        run: bash scripts/lib/smoke-test.sh "$APP_URL"
+
+      - name: Clean up
+        if: always() && vars.DEPLOY_TARGET == 'azure'
+        uses: ./.github/actions/target-azure/cleanup
+
+      - name: Summary
+        if: always()
+        env:
+          RESTORE_POINT: ${{ steps.backup.outputs.restore-point }}
+          BACKUP: ${{ steps.backup.outputs.backup-file != '' }}
+          VERSION: ${{ inputs.version }}
+          REDEPLOY: ${{ inputs.redeploy }}
+          BACKUP_OUTCOME: ${{ steps.backup.outcome }}
+          MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outcome }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## Deploy"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            [ -n "$RESTORE_POINT" ] && echo "| Restore point | \`$RESTORE_POINT\` (Azure SQL point-in-time restore, 7 days) |"
+            [ "$BACKUP" = true ] && echo "| Full backup | artifact \`db-backup-$VERSION\` (encrypted, 90 days) |"
+            echo "| Back up | ${BACKUP_OUTCOME:-skipped} |"
+            if [ "$HAS_MIGRATIONS" = true ]; then echo "| Migrate | ${MIGRATE_OUTCOME:-skipped} |"; else echo "| Migrate | no migrations |"; fi
+            echo "| Deploy | ${DEPLOY_OUTCOME:-skipped} |"
+            echo
+            if [ "$JOB_STATUS" = success ]; then
+              [ "$REDEPLOY" = true ] && echo "Redeployed $VERSION." \
+                || echo "**At Gate 2:** check the live app (docs/RELEASE_CHEATSHEET.md, Gate 2 checks), then approve release-signoff, or reject it to stop before the tag."
+            elif [ "$MIGRATE_OUTCOME" = success ]; then
+              echo "**The migrations are applied but the deploy didn't finish:** the new schema is running with the old code. Re-run this job soon (applied migrations are skipped), or roll back (docs/RELEASE_CHEATSHEET.md, Ways back)."
+            else
+              echo "**Stopped before anything on the database changed.** Fix the problem above and run again."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  signoff:
+    name: "Gate 2: sign-off"
+    needs: deploy
+    if: ${{ !inputs.dry_run && !inputs.redeploy }}
+    runs-on: ubuntu-latest
+    # waits for approval of release-signoff: approve once the live app passes your checks
+    environment: release-signoff
+    timeout-minutes: 2
+    steps:
+      - run: echo "Signed off. The live app passed the checks by hand."
+
+  release:
+    name: 6. Tag and GitHub Release
+    needs: [prepare, signoff]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # pushes the tag and creates the Release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prepare.outputs.has-migrations == 'true'
+        with:
+          name: rollback-${{ inputs.version }}
+          path: ${{ runner.temp }}/rollback
+
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          NAME: ${{ needs.prepare.outputs.release-name }}
+          NOTES: ${{ needs.prepare.outputs.notes-file }}
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$VERSION" -m "$NAME" "$SHA"
+          git push origin "$VERSION"
+          echo "Tagged $VERSION at $SHA"
+
+          assets=()
+          for f in "$RUNNER_TEMP"/rollback/*.sql; do
+            if [ -f "$f" ]; then assets+=("$f"); fi
+          done
+
+          if [ -n "$NOTES" ]; then
+            # the notes' first line is the Release's name, so the body starts after it
+            tail -n +2 "$NOTES" | sed '/./,$!d' >"$RUNNER_TEMP/body.md"
+            gh release create "$VERSION" --verify-tag --title "$NAME" --notes-file "$RUNNER_TEMP/body.md" "${assets[@]}"
+            echo "## Released: [$NAME]($(gh release view "$VERSION" --json url -q .url))" >>"$GITHUB_STEP_SUMMARY"
+          else
+            gh release create "$VERSION" --verify-tag --draft --title "$NAME" --generate-notes "${assets[@]}"
+            echo "## Draft Release created: finish its notes and publish it on GitHub" >>"$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Left to do by hand: add $VERSION and the restore point to docs/DEPLOYMENT.local.md, and close the epic and milestone." >>"$GITHUB_STEP_SUMMARY"
