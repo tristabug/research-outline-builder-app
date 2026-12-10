@@ -1,7 +1,7 @@
 # Research Outline Builder
 A tool for researchers to plan papers before writing, build a reorder-able outline and attach sources to each section as you find them.
 
-**Deploying the hosted app?** See [DEPLOYMENT.md](docs/DEPLOYMENT.md).
+**Deploying the hosted app?** See [DEPLOYMENT.md](docs/DEPLOYMENT.md), or run `scripts/release.sh` (see [Release with the script](docs/DEPLOYMENT.md#release-with-the-script)).
 
 ## The Problem
 
@@ -494,6 +494,8 @@ docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed
   wireframes/            draw.io wireframes
   screenshots/           screenshots of the app
+scripts/
+  release.sh             deploys main to Azure (migrations included) and publishes the GitHub Release
 ```
 
 ## Backlog

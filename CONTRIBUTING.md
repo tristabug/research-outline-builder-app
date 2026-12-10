@@ -155,6 +155,8 @@ When every issue in the milestone is closed:
 2. Open a pull request from `dev` into `main` titled "Release vX.Y", listing the issues in the release. Merge it with **Create a merge commit**, not squash or rebase, so `dev` and `main` keep the same history.
 3. Deploy `main` and test the version on the hosted app (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 4. Tag `main` and publish a GitHub Release with notes on what's new.
+
+   `scripts/release.sh vX.Y.Z` does steps 3 and 4 in one run, asking before each step that changes something live (see [Release with the script](docs/DEPLOYMENT.md#release-with-the-script)).
 5. Close the epic once every sub-issue is closed and merged, the version passes its checks on the hosted app, and the Release is published. Add a final comment linking the Release.
 6. Close the milestone.
 
