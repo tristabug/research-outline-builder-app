@@ -188,11 +188,11 @@ Needs `az login`, `gh auth login`, the .NET 10 SDK, and `docs/DEPLOYMENT.local.m
 | Where | Name | What it is |
 |---|---|---|
 | Repo variable | `DEPLOY_TARGET` | `azure` (later `selfhost`) |
-| Environment `production` | Required reviewer: you · Branches: `main` and `v*` tags | Gate 1 |
+| Environment `production` | Required reviewer: you · **Prevent self-review: off** · Branches: `main` and `v*` tags | Gate 1 |
 | ↳ secrets | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | OIDC sign-in (no password stored) |
 | ↳ secrets | `RG`, `APP`, `SQL_SERVER`, `SQL_DB` | Resource names, as secrets so the public logs hide them |
 | ↳ secret | `BACKUP_PASSPHRASE` | Encrypts full backups. **Also kept in your password manager.** |
-| Environment `release-signoff` | Required reviewer: you · no secrets | Gate 2 |
+| Environment `release-signoff` | Required reviewer: you · **Prevent self-review: off** · no secrets | Gate 2 |
 | Azure | App registration + federated credential `repo:tristabug/research-outline-builder-app:environment:production` | Website Contributor on the web app, SQL Server Contributor on the SQL server |
-| Required checks on `dev` and `main` | CI, Main branch guard (`main`), release notes check (`main`) | |
+| Required checks on `dev` and `main` | CI, Main branch guard (`main`), release notes check (`main`) | **No required approving reviews:** one person maintains this repo, and you can't approve your own pull request |
 | Artifacts | `app-vX.Y.Z` (zip), `db-backup-vX.Y.Z` (encrypted, 90 days), `rollback-vX.Y.Z.sql` | |

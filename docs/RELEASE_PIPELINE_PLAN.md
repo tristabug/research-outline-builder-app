@@ -194,6 +194,7 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
 - **Environments:**
   - `production`: you are the required reviewer, deploys only from `main` and `v*` tags (tags, for `redeploy`), and it holds the secrets above.
   - `release-signoff`: you are the required reviewer, and it holds no secrets.
+  - **Prevent self-review** stays **off** on both. One person maintains this repo, so you approve your own runs. The gates are deliberate pauses, not a review by someone else.
 - **Workflow permissions:** each workflow declares only what it needs (`permissions:`), as `guard-main.yml` already does. `id-token: write` is given only to the jobs that sign in to Azure.
 - **Third-party actions are pinned to a commit SHA,** and Dependabot keeps those pins up to date.
 - **Self-hosted runner (Phase 4):** a self-hosted runner on a public repo could run code from a fork's pull request, so it's used **only** by jobs in the `production` environment. CI always runs on GitHub's runners, and **Require approval for all outside collaborators** is turned on for fork pull requests.
@@ -203,7 +204,7 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
 ### Phase 1: CI on every pull request
 
 - [ ] `ci.yml`: on pull requests into `dev` and `main`, run restore, a Release build with warnings as errors, the tests, and `dotnet list package --vulnerable` (which fails on NU1901 to NU1904, as `release.sh` does)
-- [ ] Make **CI** a required check on `dev` and `main`, next to Main branch guard
+- [ ] Make **CI** a required check on `dev` and `main`, next to Main branch guard. **Don't require approving reviews:** one person maintains this repo, and GitHub doesn't let you approve your own pull request, so that would block every merge. The automated checks are the gate.
 - [ ] `dependabot.yml`: NuGet and GitHub Actions, weekly, with pull requests into `dev`
 - [ ] Pin the actions used in existing workflows to a commit SHA
 - [ ] Release notes check: on pull requests into `main`, check `docs/release-notes/vX.Y.Z.md` against [the template](release-notes/TEMPLATE.md) (see [Release notes](#release-notes))
@@ -271,4 +272,5 @@ Release notes follow a fixed standard, so Claude writes and publishes them, and 
 | 2026-12-10 | Claude writes the release notes in the Release pull request, following [the template](release-notes/TEMPLATE.md). CI checks them, and the pipeline publishes them without a review by hand. |
 | 2026-12-10 | The deploy target can be swapped (Azure now, self-hosted later). |
 | 2026-12-10 | A `redeploy` option deploys an earlier tag without migrating or tagging, as the way back when only the code is broken. |
+| 2026-12-10 | One person maintains this repo: pull requests need no approving reviews, and the release gates are self-approved (Prevent self-review off). |
 | 2026-12-10 | This plan stays as the record of decisions once it's built. DEPLOYMENT.md holds the how-to. |
