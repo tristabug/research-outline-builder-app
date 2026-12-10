@@ -2,7 +2,7 @@
 
 The release steps, commands, and checks for this app. It's the [generic cheat sheet](RELEASE_CHEATSHEET_GENERIC.md) filled in for ASP.NET Core on .NET 10, EF Core, Azure App Service, and Azure SQL. The reasons behind each choice are in [RELEASE_PIPELINE_PLAN.md](RELEASE_PIPELINE_PLAN.md). The step-by-step guide for releasing by hand is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-> **The pipeline isn't built yet** (see the [plan's phases](RELEASE_PIPELINE_PLAN.md#phases)). Until it is, release with [`scripts/release.sh`](#fallback-releasesh), which works today. The sections marked *pipeline* apply once Phase 2 is done.
+> **The pipeline is built, but GitHub only runs it from `main`.** It reaches `main` with the v1.2 release, so **release v1.2 with [`scripts/release.sh`](#fallback-releasesh)**, and use the pipeline from v1.3 on. Its first run should be a dry run (`-f dry_run=true`).
 
 ## Contents
 
@@ -22,7 +22,7 @@ The release steps, commands, and checks for this app. It's the [generic cheat sh
 | Build | `dotnet build ResearchOutlineBuilder.slnx -c Release -warnaserror` |
 | Test | `dotnet test ResearchOutlineBuilder.slnx -c Release` (xUnit, SQLite in memory, about 30 s) |
 | Package | `dotnet publish src/ResearchOutlineBuilder -c Release`, zipped (framework-dependent; the zip holds the folder's contents, not the folder) |
-| Migrations | EF Core, in `src/ResearchOutlineBuilder/Migrations/`. Run as a migration bundle (`linux-x64`). |
+| Migrations | EF Core, in `src/ResearchOutlineBuilder/Migrations/`. Found by `scripts/lib/detect-migrations.sh` and applied with `dotnet ef` by `scripts/lib/migrations.sh`, in both the pipeline and `release.sh`. |
 | Database | Azure SQL, serverless, auto-pause (the first connection after a pause waits about 1 minute) |
 | Host | Azure App Service, Linux, Always On off. `DEPLOY_TARGET=azure`. |
 | Health | Running: `/health` · Ready: `/health/ready` *(added in Phase 2)* |
@@ -61,10 +61,10 @@ Add `-f dry_run=true` to stop before anything outside GitHub changes.
 
 | Step | What it does | What you do |
 |---|---|---|
-| 1. Prepare | Checks, finds migrations, build, tests, the zip, the migration bundle, the rollback SQL | Nothing |
+| 1. Prepare | Checks, build, tests, finds migrations, the zip, the rollback SQL (artifacts `app-vX.Y.Z`, `rollback-vX.Y.Z`) | Nothing |
 | ⏸ **Gate 1** | Waits for **production** approval | Read the job summary: the commit, the migrations, the tests passed. Then **Review deployments → Approve**. |
 | 2. Back up | Notes the restore point. If there are migrations, also an encrypted BACPAC (`db-backup-vX.Y.Z`). | Note the restore point time from the summary |
-| 3. Migrate | Only if there are migrations: firewall rule → the pending list must match git → bundle → rule removed | Nothing |
+| 3. Migrate | Only if there are migrations: firewall rule → the pending list must match git → `dotnet ef database update` → rule removed at the end of the job | Nothing |
 | 4. Deploy | `az webapp deploy` of the step 1 zip | Nothing |
 | 5. Smoke test | `/health/ready` and the Log in page, up to about 3 minutes | Nothing |
 | ⏸ **Gate 2** | Waits for **release-signoff** approval | Do [the Gate 2 checks](#gate-2-checks), then approve, or reject to stop before the tag |
@@ -192,6 +192,8 @@ Needs `az login`, `gh auth login`, the .NET 10 SDK, and `docs/DEPLOYMENT.local.m
 | ↳ secrets | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | OIDC sign-in (no password stored) |
 | ↳ secrets | `RG`, `APP`, `SQL_SERVER`, `SQL_DB` | Resource names, as secrets so the public logs hide them |
 | ↳ secret | `BACKUP_PASSPHRASE` | Encrypts full backups. **Also kept in your password manager.** |
+| ↳ secret | `HEALTH_READY_KEY` | The key for `/health/ready`; the same value as the web app's `HealthChecks__ReadyKey` setting. To change it, set both. |
+| Azure | Application Insights `research-outline-builder-insights`, workspace `research-outline-builder-logs` (30 days, 0.1 GB/day cap) | The app's `APPLICATIONINSIGHTS_CONNECTION_STRING` setting. A free Failure Anomalies alert emails on a rise in failed requests. |
 | Environment `release-signoff` | Required reviewer: you · **Prevent self-review: off** · no secrets | Gate 2 |
 | Azure | App registration + federated credential `repo:tristabug/research-outline-builder-app:environment:production` | Website Contributor on the web app, SQL Server Contributor on the SQL server |
 | Required checks on `dev` and `main` | CI, Main branch guard (`main`), release notes check (`main`) | **No required approving reviews:** one person maintains this repo, and you can't approve your own pull request |

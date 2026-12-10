@@ -191,17 +191,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Pending EF migrations on the hosted database, one id per line.
-pending_migrations() {
-  dotnet ef migrations list --project "$PROJECT" --configuration Release --no-build \
-    --connection "$CONN" --prefix-output 2>/dev/null \
-    | sed -n 's/^data: *\(.*\) (Pending)$/\1/p'
-}
-
+# The migrations this release adds, and the checks on them, are shared with the
+# GitHub release pipeline (scripts/lib/detect-migrations.sh and migrations.sh).
 NEW_MIGRATIONS=""
 if [ -n "$PREV_TAG" ]; then
-  NEW_MIGRATIONS="$(git diff --name-only --diff-filter=A "$PREV_TAG" HEAD -- "$PROJECT/Migrations" \
-    | grep -v -e '\.Designer\.cs$' -e 'ModelSnapshot\.cs$' | sed 's#.*/##; s/\.cs$//' || true)"
+  NEW_MIGRATIONS="$(scripts/lib/detect-migrations.sh "$PREV_TAG")" \
+    || die "Stopped before changing anything (see the message about the migrations above)."
 fi
 
 if [ -z "$NEW_MIGRATIONS" ]; then
@@ -229,28 +224,18 @@ else
     [ -n "$CONN" ] || die "Couldn't read the ResearchOutlineContext connection string from $APP."
 
     echo "Checking the hosted database (if it was paused, this waits about a minute while it resumes)..."
-    # Ask EF; an error here would otherwise look like "nothing pending".
-    LIST="$(dotnet ef migrations list --project "$PROJECT" --configuration Release --no-build \
-      --connection "$CONN" --prefix-output 2>&1)" || die "Couldn't list the hosted database's migrations."
-    PENDING="$(printf '%s\n' "$LIST" | sed -n 's/^data: *\(.*\) (Pending)$/\1/p')"
-    if [ -z "$PENDING" ]; then
+    set +e; CONN="$CONN" scripts/lib/migrations.sh check "$NEW_MIGRATIONS"; result=$?; set -e
+    if [ "$result" = 10 ]; then
       ok "They're already applied (nothing is pending), so skipping to the deploy"
+    elif [ "$result" != 0 ]; then
+      die "Nothing was applied. Check the database before going on."
     else
-      if [ "$(printf '%s\n' $PENDING | sort)" != "$(printf '%s\n' $NEW_MIGRATIONS | sort)" ]; then
-        echo "Pending on the hosted database:"; printf '  %s\n' $PENDING
-        die "That isn't the list this release adds, so nothing was applied. Check the database before going on."
-      fi
       ok "Exactly those are pending on the hosted database"
 
       note "Deploy right after migrating: the old code can break on the new tables (see this version's section in DEPLOYMENT.md)."
       confirm "Apply them to $SQL_DB now?" || die "Stopped before the migrations. Nothing on the database has changed."
-      if ! dotnet ef database update --project "$PROJECT" --configuration Release --no-build \
-           --connection "$CONN" >"$WORK_DIR/migrations.log" 2>&1; then
-        tail -40 "$WORK_DIR/migrations.log"
-        die "The migrations failed (the end of EF's output is above). Check the database, and restore it if needed."
-      fi
-      AFTER="$(pending_migrations)" || die "Couldn't list the migrations after the update. Check the database."
-      [ -z "$AFTER" ] || die "Some migrations are still pending after the update."
+      CONN="$CONN" scripts/lib/migrations.sh apply "$NEW_MIGRATIONS" \
+        || die "The migrations failed (see above). Check the database, and restore it if needed."
       ok "Migrations applied; none pending"
     fi
   fi
@@ -285,15 +270,13 @@ if ! $DRY_RUN; then
 
   HOST="$(az webapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)"
   URL="https://$HOST"
-  echo "Waiting for $URL to answer (the first request after a deploy can take a minute or two)..."
-  status=""
-  for _ in $(seq 1 18); do
-    status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL/identity/account/login" || true)"
-    [ "$status" = "200" ] && break
-    sleep 10
-  done
-  [ "$status" = "200" ] || die "The Log in page answered $status, not 200. Check the logs: az webapp log tail -g \"$RG\" -n \"$APP\""
-  ok "The Log in page answers"
+  # the same smoke test as the GitHub release pipeline: /health, /health/ready (with the
+  # app's own key, read from its settings and never printed), and the Log in page
+  HEALTH_READY_KEY="$(az webapp config appsettings list -g "$RG" -n "$APP" \
+    --query "[?name=='HealthChecks__ReadyKey'].value | [0]" -o tsv 2>/dev/null || true)" \
+    scripts/lib/smoke-test.sh "$URL" \
+    || die "The app didn't pass the smoke test (above). Check the logs: az webapp log tail -g \"$RG\" -n \"$APP\""
+  ok "The app answers"
 fi
 
 # ---------- 5. check by hand ----------
