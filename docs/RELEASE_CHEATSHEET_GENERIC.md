@@ -72,6 +72,7 @@ Fill these in at the start. Everything else in this sheet refers to them.
 
 - [ ] `ci.yml` on pull requests into the work and release branches: restore, build with **warnings as errors**, test, and a **vulnerable-package check**
 - [ ] Make CI a **required check** on both branches (branch protection or rulesets)
+- [ ] **Solo project:** don't require approving reviews. GitHub doesn't let you approve your own pull request, so the automated checks are the gate. **Team:** require at least one approving review.
 - [ ] `dependabot.yml` for your package manager **and** `github-actions`, weekly, with pull requests into the work branch
 - [ ] Pin third-party actions to a **commit SHA**, not a tag
 - [ ] Every workflow sets `permissions:` to the least it needs (start from `permissions: {}`)
@@ -93,6 +94,7 @@ GitHub:
 
 - [ ] Environment `production`: you as required reviewer, deploys only from the release branch, and holds the secrets
 - [ ] Environment `release-signoff`: you as required reviewer, no secrets
+- [ ] **Solo project:** leave **Prevent self-review** off on both environments so you can approve your own runs. **Team:** turn it on, so whoever started a release can't approve it.
 - [ ] Host resource names and IDs stored as **secrets** if the repo is public (secrets are hidden in logs; variables aren't)
 
 Pipeline:
