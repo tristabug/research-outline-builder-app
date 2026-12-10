@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics;  // ExceptionHandledType
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;  // HealthCheckOptions
 using Microsoft.AspNetCore.Identity;    // SecurityStampValidatorOptions
 using Microsoft.AspNetCore.Mvc.Authorization;
+using Azure.Monitor.OpenTelemetry.AspNetCore;  // UseAzureMonitor
 using Microsoft.EntityFrameworkCore;
 using ResearchOutlineBuilder.Models;
 
@@ -65,6 +66,16 @@ builder.Services.ConfigureApplicationCookie(options =>
 // registered: /health runs no checks, and /health/ready runs the ones tagged "ready".
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database", tags: [HealthEndpoints.ReadyTag]);
+
+// Application Insights (Azure Monitor), only where APPLICATIONINSIGHTS_CONNECTION_STRING is set,
+// which is the hosted app's App Service setting. Locally and in the tests it's off. It records each
+// request (the address with query values removed, the result, and how long it took), errors, and
+// log entries at Warning and above (Logging:OpenTelemetry in appsettings.json). It doesn't record
+// SQL, form fields, or the visitor's IP address. What it keeps is on the Privacy page.
+if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
+}
 
 var app = builder.Build();
 
