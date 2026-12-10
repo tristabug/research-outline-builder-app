@@ -121,6 +121,30 @@ az webapp log config -g "$RG" -n "$APP" --docker-container-logging filesystem
 
 **8. Update `docs/DEPLOYMENT.local.md`:** the Sign-in row, which account owns the hosted data, and that container logging is on.
 
+## Releasing v1.2
+
+v1.2 adds the change log and the Resource Details page. It's an ordinary deploy with migrations: no settings change, and nothing to do in the portal besides the firewall rule for the migrations.
+
+**1. Note the time.** If a migration goes wrong, the database can be restored to a moment before it (in the portal, the database's **Restore** button).
+
+**2. Apply the v1.2 migrations** to the hosted database, as described in [Database migrations](#database-migrations). `dotnet ef migrations list` should show exactly these two as `(Pending)`:
+
+- `AddChangeLog`: adds the three change log tables (ResourceChange, ResourceChangeField, ResourceChangeUsage). They start empty.
+- `AddCreatedChanges`: gives every existing resource its history: one **Created** entry each, dated the resource's own DateCreated, with no sections. It runs once, so nothing else is needed on deploy day.
+
+Deploy right after (step 3). Until the new code is running, deleting an account fails with an error page and deletes nothing: v1.1's code doesn't know it has to delete the change log first, and the database refuses to delete a resource that has one. Everything else keeps working on the old code.
+
+**3. Deploy `main`**, following [Deploy a new version](#deploy-a-new-version) (step 2 is already done).
+
+**4. Check the change log and Resource Details on the hosted app.** Log in and open the Resource Library:
+
+- Each row has **View**, **Edit**, and **Archive** (or **Restore** on the Archived tab) under **Actions**
+- **View** on any resource opens Resource Details, at `/resources/{id}`, with its fields, where it's used, and a **Created** entry dated when it was created
+- Edit a field and save: you're back on Resource Details, and the newest entry is **Edited**, with the field's label and its old and new values. Change it back the same way if you like: that's another Edited entry, since the log only adds
+- The **Privacy** page (footer) describes what the app stores
+
+**5. Update `docs/DEPLOYMENT.local.md`:** add v1.2.0 to the Releases table.
+
 ## Watching the logs
 
 ```bash

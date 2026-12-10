@@ -259,7 +259,7 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 
 **Validation:**
 - Description is required
-- Year must be between 1800 and the current year
+- Year must be between 1800 and the current year (checked in the browser as you type, and again on the server)
 - URL fields must be valid URLs
 - DOI must start with `10.`
 
@@ -269,7 +269,7 @@ When a change is logged, one ResourceChangeUsage row is added for every section 
 
 ## Wireframes and Screenshots
 
-Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data), then a screenshot of the Log in page. The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
+Wireframes for three of the main pages, made in draw.io, each followed by a screenshot of the same page in the prototype (with the sample data), then screenshots of Resource Details and the Log in page. The yellow notes beside each wireframe point out which tables and fields that part of the page shows or saves (see [Pages & Data](#pages--data)).
 
 ### Outline View
 
@@ -307,6 +307,12 @@ Every resource in one place, with separate active and archived views. Resources 
 
 ![Resource Library in the prototype](docs/screenshots/resource-library.png)
 
+### Resource Details
+
+One resource: its fields, the sections that use it, and its change log, newest first. An edit shows each changed field's old and new value, and outlines or sections deleted since keep their old names, marked "(deleted)". Opened with **View** in the Resource Library. There's no wireframe for this page: it was built from the plan in [Pages & Data](#pages--data) (page 7).
+
+![Resource Details page](docs/screenshots/resource-details.png)
+
 ### Log in
 
 Where a signed-out visitor lands, from any page. New visitors choose **Register** to create an account. There's no wireframe for this page: it's ASP.NET Core Identity's built-in Log in page, changed to use the app's layout and to leave out the options the app doesn't support (like "forgot password").
@@ -315,18 +321,20 @@ Where a signed-out visitor lands, from any page. New visitors choose **Register*
 
 ## Status
 
-Working prototype with accounts. These features from the [Pages & Data](#pages--data) plan are built:
+Working prototype with accounts and a change log. These features from the [Pages & Data](#pages--data) plan are built:
 
 - My Outlines, Create / Edit Outline, and the Outline View, with sections that can be added, edited, deleted, and moved up or down
-- The Resource Library with all four resource types: create (choose the type, then fill in its fields), edit, archive, and restore
+- The Resource Library with all four resource types: create (choose the type, then fill in its fields), view, edit (archived ones too), archive, and restore
 - Add Resource to Section, including creating a new resource and coming back with it selected
-- Validation for required fields, years, DOIs, and URLs, and sample data to try everything out
+- Validation for required fields, lengths, years, DOIs, and URLs (years are checked in the browser too), and sample data to try everything out
 - Accounts (v1.1): Register, Log in, Log out, change your password, and delete your account. Every page except Log in, Register, and Privacy needs you to be signed in, and everyone sees and changes only their own outlines and resources.
 - Error pages in the app's own layout for every error, such as a page that isn't found or a form that expired
-- Automated tests for the access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
-- The resource change log (v1.2, in progress): every create, edit, archive, and restore of a resource is recorded, with the fields an edit changed and the sections the resource was in
+- The resource change log (v1.2): every create, edit, archive, and restore of a resource is recorded, with the fields an edit changed and the sections the resource was in
+- Resource Details (v1.2): a resource's fields, where it's used, and its change log, opened with View in the Resource Library
+- A Privacy page saying what the app stores
+- Automated tests for the controllers, validation rules, change log, access rules, account deletion, and the sign-in requirement (see [Running the Tests](#running-the-tests))
 
-Not built yet: the Resource Details page, where the change log will show. See the [Backlog](#backlog).
+Next up: drag-and-drop reordering and keeping what you typed if you're signed out partway through a form (v1.3). See the [Backlog](#backlog).
 
 ## Running Locally
 
@@ -415,7 +423,7 @@ What they cover so far:
 - **adding a resource to a section twice at once**: when another request adds it between the check and the save, the second gets "… is already in [section]" instead of a crash, and only the first request's link is saved; any other save failure still shows as an error
 - **the change log tables**: deleting a section or outline keeps its usage rows with the ID cleared and the copied name kept, and leaves other rows alone; the database refuses to delete an outline that usage rows still point to, a resource that has a change log, or an entry that has rows; an entry is yours only when its resource is; actions are stored as text
 - **the change log**: every action that changes a resource (create, edit, archive, restore) adds exactly one change of the right kind, and every form post on the Resource controller is on that list, so a new one that forgets to log fails the tests; a new resource is Created, dated when it was created, with no sections, and each sample resource starts with a Created change; an edit records only the fields that changed, with old and new values, and an edit that changes nothing, or fails validation, adds nothing; each type's own fields are stored as text (a year, a DOI filled in, a date as yyyy-MM-dd, a cleared field as empty, a Media Kind by name), the same under any language setting; archiving and restoring are recorded (archiving dated when it was archived), and archiving an archived resource or restoring an active one adds nothing; a change records every section the resource is in, across outlines, by outline title and section position, and renaming an outline or section afterward doesn't change what was recorded; and through the whole app, creating, editing, archiving, and restoring a resource builds its history in order
-- **validation**: every rule on its model (required fields, including each type's own; optional fields left blank; Outline title up to 200 characters, section name up to 100, and Description up to 2,000, but no longer; Year from 1800 to the current year on journal articles and media, with 1799, next year, 0, and negative years refused; URLs on every type that has one; a DOI that starts with `10.`), with the messages the forms show; an invalid resource form, posted for real, shows the form again with its error and saves nothing, for every type; so does an invalid outline or section (and a blank outline title through the whole app)
+- **validation**: every rule on its model (required fields, including each type's own; optional fields left blank; Outline title up to 200 characters, section name up to 100, and Description up to 2,000, but no longer; Year from 1800 to the current year on journal articles and media, with 1799, next year, 0, and negative years refused; URLs on every type that has one; a DOI that starts with `10.`), with the messages the forms show; an invalid resource form, posted for real, shows the form again with its error and saves nothing, for every type; so does an invalid outline or section (and a blank outline title through the whole app); the Year field on the journal article and media forms carries the range for the browser to check too
 - **outlines**: creating one saves it (dates set by the app, not the form) and opens its Outline View; editing changes only the title and description; the Outline View lists sections in order with each section's resources in the order they were added; deleting one deletes its sections and links but keeps the resources
 - **sections**: a new section goes at the bottom (number 1 in an empty outline) with its name trimmed and the outline's last-updated date moved; editing changes the name and notes but never the outline or position; deleting one removes its links, keeps the resources, and renumbers the rest; moving up or down swaps it with its neighbor, and moving the top one up or the bottom one down changes nothing
 - **the Resource Library's actions**: Create asks for the type first, then shows that type's form; creating saves each of the four types with its own fields, goes back to the page that asked (with the new resource selected) but never to another site; editing saves the fields but never the type, archived state, or dates; archiving keeps the resource in its sections, and the archive page lists where it's used (or goes to the Archived tab if it's already archived); restoring clears it and goes back to the Archived tab
@@ -424,7 +432,7 @@ What they cover so far:
 - **Resource Library actions**, through the whole app: active rows have View, Edit, and Archive, and archived rows View, Edit, and Restore, under an Actions heading; View opens Resource Details; Edit comes back to the same list, and editing an archived resource from the Archived tab is logged, leaves it archived, and comes back to the Archived tab
 - **access rules**: every action that takes an outline, section, link, or resource ID (24 of them, across all four controllers) returns Not Found for someone else's record and changes nothing, and works on your own; someone else's resource can't be added to your section; records with no owner yet aren't found
 - **only your own data in lists**: My Outlines (newest first), the Resource Library's list, Active and Archived counts, and search, and Add Resource to Section's list of resources
-- **signed out**: 17 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open
+- **signed out**: 17 pages and 15 form posts send you to Log in (and back to the page afterward) and change nothing; Log in, Register, and Privacy stay open, and Privacy says what the app stores and that deleting your account deletes it
 - **deleting an account**: it deletes the account and everything it owns (archived resources, their change log, and Identity's own rows too), leaves everyone else's data exactly as it was, leaves nothing without an owner, and works for an empty account; through the whole app, the wrong password deletes nothing, the right one deletes it all, signs out, and the account can't log in again, another browser signed in to it is signed out too, and Identity's own delete page stays turned off
 - **error pages**: an unknown address, someone else's outline (identical to a missing one), a form post to someone else's record, a turned-off Identity page, an expired form, and opening a button-only address each show the styled page with their real status code (404 or 400), signed in or out, and change nothing; a signed-out visitor to an outline still goes to Log in first; a crash on the hosted app (Production) shows the styled 500 page with a reference and no error details, and is logged once with that reference, while Development still shows the detailed exception page; **the database not answering** (even after the retries) shows the 503 page with Retry-After, logged with its reference, when signed out, when signed in, and before the sample data is taken over, and the app works again once the database answers
 - owners: new outlines and resources belong to the signed-in user, and a posted form can't choose or change the owner
@@ -485,7 +493,7 @@ tests/ResearchOutlineBuilder.Tests/
 docs/
   DEPLOYMENT.md          how the hosted app is set up and deployed
   wireframes/            draw.io wireframes
-  screenshots/           prototype screenshots
+  screenshots/           screenshots of the app
 ```
 
 ## Backlog
@@ -500,7 +508,7 @@ Upcoming work is planned in versions and tracked on GitHub. [CONTRIBUTING.md](CO
 Versions, in order:
 
 - **[v1.1: Accounts & Login](https://github.com/tristabug/research-outline-builder-app/milestone/4)** (released), so each person has their own outlines and Resource Library
-- **[v1.2: Change Log & Resource Details](https://github.com/tristabug/research-outline-builder-app/milestone/1)**
+- **[v1.2: Change Log & Resource Details](https://github.com/tristabug/research-outline-builder-app/milestone/1)** (released)
   - Record every create, edit, archive, and restore in a change log (the ResourceChange tables in the plan)
   - A Resource Details page with all of a resource's fields, where it's used, and its change log, plus a View button in the Resource Library
   - Automated tests covering the change log, controllers, and validation rules

@@ -13,13 +13,12 @@ namespace ResearchOutlineBuilder.Tests;
 // they bind and validate through the controller (TryUpdateModelAsync).
 public class ValidationTests
 {
-    // the error messages for a model, by field. (ValidYear doesn't name its field in the result;
-    // MVC files it under the field anyway, as the posted-form tests below show, so it's "" here.)
+    // the error messages for a model, by field
     private static Dictionary<string, string> Errors(object model)
     {
         var results = new List<ValidationResult>();
         Validator.TryValidateObject(model, new ValidationContext(model), results, validateAllProperties: true);
-        return results.SelectMany(r => r.MemberNames.DefaultIfEmpty("").Select(m => (m, r.ErrorMessage!)))
+        return results.SelectMany(r => r.MemberNames.Select(m => (m, r.ErrorMessage!)))
             .ToDictionary(e => e.m, e => e.Item2);
     }
 
@@ -106,8 +105,32 @@ public class ValidationTests
         foreach (var errors in new[] { Errors(journal), Errors(media) })
         {
             if (valid) Assert.Empty(errors);
-            else Assert.Equal(expected, Assert.Single(errors).Value);
+            else Assert.Equal(expected, errors["Year"]);
         }
+    }
+
+    // the Year field is checked in the browser too: the form gets the same range a [Range]
+    // would give jQuery's unobtrusive validation, with the server's message
+    [Theory]
+    [InlineData("/resource/create?type=JournalArticle")]
+    [InlineData("/resource/create?type=Media")]
+    public async Task The_Year_field_is_checked_in_the_browser_too(string form)
+    {
+        using var db = new TestDatabase();
+        using var app = new TestApp(db);
+        using var browser = app.CreateBrowser();
+        await browser.RegisterAsync("first@example.com");
+
+        string html = await browser.GetStringAsync(form);
+
+        var input = System.Text.RegularExpressions.Regex.Match(html, "<input[^>]*name=\"Year\"[^>]*>").Value;
+        int year = DateTime.Now.Year;
+        Assert.Contains("type=\"number\"", input);
+        Assert.Contains($"data-val-range=\"Year must be between 1800 and {year}.\"", input);
+        Assert.Contains("data-val-range-min=\"1800\"", input);
+        Assert.Contains($"data-val-range-max=\"{year}\"", input);
+        Assert.DoesNotContain(" min=", input);   // jQuery Validate would check it first, in its own words
+        Assert.Contains("jquery.validate.unobtrusive", html);   // the script that reads them is on the page
     }
 
     [Theory]
