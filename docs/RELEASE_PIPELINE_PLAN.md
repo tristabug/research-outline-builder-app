@@ -1,6 +1,6 @@
 # Release Pipeline Plan
 
-**Status:** Agreed; not built yet. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
+**Status:** Phase 1 done (2026-12-10); Phase 2 not started. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
 
 This plan moves releases from [`scripts/release.sh`](../scripts/release.sh), which runs on one person's machine, into GitHub Actions. The steps stay in the same order, and approvals in GitHub take the place of the script's "press Enter to continue" prompts. The app is hosted on Azure today and will move to a self-hosted server later, so the parts that depend on the host are kept separate and can be swapped.
 
@@ -203,13 +203,15 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
 
 ### Phase 1: CI on every pull request
 
-- [ ] `ci.yml`: on pull requests into `dev` and `main`, run restore, a Release build with warnings as errors, the tests, and `dotnet list package --vulnerable` (which fails on NU1901 to NU1904, as `release.sh` does)
-- [ ] Make **CI** a required check on `dev` and `main`, next to Main branch guard. **Don't require approving reviews:** one person maintains this repo, and GitHub doesn't let you approve your own pull request, so that would block every merge. The automated checks are the gate.
-- [ ] `dependabot.yml`: NuGet and GitHub Actions, weekly, with pull requests into `dev`
-- [ ] Pin the actions used in existing workflows to a commit SHA
-- [ ] Release notes check: on pull requests into `main`, check `docs/release-notes/vX.Y.Z.md` against [the template](release-notes/TEMPLATE.md) (see [Release notes](#release-notes))
+- [x] `ci.yml`: on pull requests into `dev` and `main`, run restore, a Release build with warnings as errors, the tests, and `dotnet list package --vulnerable` (which fails on NU1901 to NU1904, as `release.sh` does)
+- [x] Make **CI** a required check on `dev` and `main`, next to Main branch guard. **Don't require approving reviews:** one person maintains this repo, and GitHub doesn't let you approve your own pull request, so that would block every merge. The automated checks are the gate.
+- [x] `dependabot.yml`: NuGet and GitHub Actions, weekly, with pull requests into `dev`
+- [x] Pin the actions used in existing workflows to a commit SHA
+- [x] Release notes check: on pull requests into `main`, check `docs/release-notes/vX.Y.Z.md` against [the template](release-notes/TEMPLATE.md) (see [Release notes](#release-notes))
 
 **Done when:** a pull request that breaks the build or a test can't be merged.
+
+**Done 2026-12-10** in #104, with the Protect main and Protect dev rulesets (see [Checks on pull requests](../CONTRIBUTING.md#checks-on-pull-requests)). Its first CI run caught a real vulnerability in `dev` (ASP.NET Core 10.0.14, GHSA-47j5-f64q-w7xc), fixed in #103.
 
 ### Phase 2: The release pipeline
 
@@ -273,4 +275,5 @@ Release notes follow a fixed standard, so Claude writes and publishes them, and 
 | 2026-12-10 | The deploy target can be swapped (Azure now, self-hosted later). |
 | 2026-12-10 | A `redeploy` option deploys an earlier tag without migrating or tagging, as the way back when only the code is broken. |
 | 2026-12-10 | One person maintains this repo: pull requests need no approving reviews, and the release gates are self-approved (Prevent self-review off). |
+| 2026-12-10 | Phase 1 done: CI, the release notes check, Dependabot, pinned actions, and the Protect dev ruleset. Protect main now requires `build-and-test` and `release-notes`. |
 | 2026-12-10 | This plan stays as the record of decisions once it's built. DEPLOYMENT.md holds the how-to. |
