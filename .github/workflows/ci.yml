@@ -1,0 +1,52 @@
+# Builds and tests every pull request into dev or main: a Release build where any
+# warning fails it, the tests, and a check for NuGet packages with known
+# vulnerabilities. The same checks scripts/release.sh runs before a release.
+# Its build-and-test check is required by the Protect dev and Protect main
+# rulesets. See "CI checks" in CONTRIBUTING.md.
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  # Actions tab -> CI -> Run workflow, to check any branch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a new push to the same pull request cancels the run it replaces
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # restores too; a NU1901-NU1904 warning (a package with a known vulnerability)
+      # fails the build here, like any other warning
+      - name: Build (warnings are errors)
+        run: dotnet build ResearchOutlineBuilder.slnx --configuration Release --nologo -warnaserror
+
+      - name: Test
+        run: dotnet test ResearchOutlineBuilder.slnx --configuration Release --no-build --nologo
+
+      # the build already fails on audit warnings; this lists every vulnerable
+      # package, including ones pulled in by other packages, in one place
+      - name: Check for vulnerable packages
+        run: |
+          dotnet list ResearchOutlineBuilder.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error title=Vulnerable packages::A package has a known vulnerability (listed above). Update it, or wait for Dependabot's pull request into dev."
+            exit 1
+          fi
