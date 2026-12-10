@@ -29,8 +29,32 @@ The real resource names (resource group, web app, SQL server, database) aren't k
 
 Each time you deploy, paste that block into the terminal first. Every command below uses those variables. The commands have no comments on the same line, because zsh (the macOS terminal) passes a pasted `# comment` to the command as arguments. [**GET VARIABLES**](DEPLOYMENT.local.md#variables)
 
+## Release with the script
+
+[`scripts/release.sh`](../scripts/release.sh) does a whole release in one run: the steps in [Deploy a new version](#deploy-a-new-version) and [Database migrations](#database-migrations) below, then the tag and the GitHub Release. Run it from `main` after the "Release vX.Y" pull request is merged:
+
+```bash
+git checkout main
+git pull
+scripts/release.sh v1.2.0 --dry-run
+scripts/release.sh v1.2.0
+```
+
+It reads the resource names from `docs/DEPLOYMENT.local.md`, so there's no variables block to paste. It asks before each step that changes something outside your machine (press Enter to stop there), in this order:
+
+1. **Checks:** you're on `main`, with nothing uncommitted, at the same commit as `origin/main`; the tag doesn't exist yet; the tools are installed; you're signed in to Azure (`az login`) and GitHub (`gh auth login`).
+2. **Build and test:** a Release build, where any warning fails it, and the tests. A NuGet warning about a known vulnerability (NU1901 to NU1904) stops the release: update the package on `dev` first.
+3. **Migrations,** only if the release adds any since the last tag. It prints the time (to restore to if a migration goes wrong), adds a firewall rule for your IP address, and checks that exactly the new migrations are pending on the hosted database. Then it applies them and removes the rule. If anything else is pending, it stops without applying anything.
+4. **Deploy:** publishes and zips the app in a temporary folder, deploys it, and waits for the Log in page to answer.
+5. **Your check:** it waits while you check the hosted app by hand (see the version's section below).
+6. **Tag and Release:** tags `main`, pushes the tag, and creates the GitHub Release, named after the milestone (for example "v1.2.0: Change Log & Resource Details"). With `--notes <file>` it publishes the Release with those notes. Without it, it creates a **draft** that lists the milestone's issues, for you to finish and publish on GitHub.
+
+`--dry-run` does the local steps (checks, build, tests, publish, zip) and prints the Azure and GitHub commands instead of running them. `--title` names the Release when there's no milestone, as for a patch release. Afterwards, add the version to `DEPLOYMENT.local.md`, and close the epic and the milestone (see [Releasing a version](../CONTRIBUTING.md#releasing-a-version)).
+
+If it stops partway, nothing after that step has run, and the firewall rule is removed. The one step that can't wait is the deploy after the migrations (step 3 to step 4): if you stop between them, deploy soon, by running the script again or by hand.
+
 ## Deploy a new version
-Deploy only from `main`, after a release merges `dev` into it, or after an urgent fix to the released version (see Branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-main-and-dev)). Work merged into `dev` isn't deployed until it's released.
+These are the steps the script runs, for doing it by hand. Deploy only from `main`, after a release merges `dev` into it, or after an urgent fix to the released version (see Branches in [CONTRIBUTING.md](../CONTRIBUTING.md#branches-main-and-dev)). Work merged into `dev` isn't deployed until it's released.
 
 **1. Get the latest `main`.**
 
