@@ -241,7 +241,7 @@ Pipeline:
 
 ### Phase 3: Staging and automated release testing
 
-**Status:** planned 2026-12-10, not started. Three questions are still open (see the end of this phase).
+**Status:** planned 2026-12-10, not started. Three questions are still open (see the end of this phase). It's built as part of **v2.0: Reliability & Staging** (after v1.3), tracked in epic #122, which also holds the other reliability gaps ranked by risk: the restore drill, free-tier warnings, an uptime alert, monthly backups, and CodeQL.
 
 Today, the first place a release runs on Azure is production, and the check at Gate 2 is done by hand. Phase 3 adds a **staging environment**, a second, free copy of the hosted app with its own database, where every change runs first, migrations included, and is tested automatically before it can be released.
 
@@ -397,3 +397,4 @@ Release notes follow a fixed standard, so Claude writes and publishes them, and 
 | 2026-12-10 | Steps 2–5 are one job, so Gate 1 is one approval. A dry run works from any branch; a release only from `main`; a redeploy only from its tag. |
 | 2026-12-10 | This plan stays as the record of decisions once it's built. DEPLOYMENT.md holds the how-to. |
 | 2026-12-10 | Phase 3 planned: a free staging environment deployed from `dev` (an environment, not a branch), with Playwright and an optional Claude pass testing it, and a release blocked unless its code passed there. The old "Later" list becomes Phase 4 and self-hosting Phase 5. Open: who can reach staging, where Claude's pass runs, and the test accounts. |
+| 2026-12-11 | Phase 3 is built in its own version, v2.0: Reliability & Staging (epic #122), after v1.3 and before Word export (now v3.0), together with the other reliability gaps ranked by risk. |
