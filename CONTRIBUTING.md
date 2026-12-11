@@ -216,7 +216,7 @@ Set in the repo's **Settings → Rules → Rulesets**:
 
 | Ruleset | Applies to | Rules | Bypass (repo admins) |
 |---|---|---|---|
-| **Protect main** | `main` (the default branch) | No deleting, no force pushes, changes only through a pull request (no approvals required), required checks: `build-and-test`, `release-notes`, `release-or-hotfix` | Only when merging a pull request, from its merge box (see [Main branch guard](#main-branch-guard)) |
+| **Protect main** | `main` (the default branch) | No deleting, no force pushes, changes only through a pull request (no approvals required, **merge commits only**), required checks: `build-and-test`, `release-notes`, `release-or-hotfix` | Only when merging a pull request, from its merge box (see [Main branch guard](#main-branch-guard)) |
 | **Protect dev** | `dev` | No deleting, no force pushes, required check: `build-and-test` | Always. Direct pushes still work, such as merging `main` into `dev` after a hotfix. A pull request's merge box still waits for CI unless you tick the bypass option. |
 
 ### Dependabot
@@ -260,7 +260,7 @@ The check is **required**: a pull request into `main` can't be merged until it p
 |---|---|
 | Restrict deletions | `main` can't be deleted |
 | Block force pushes | `main`'s history can't be rewritten |
-| Require a pull request before merging (0 approvals) | Every change reaches `main` through a pull request; no direct pushes |
+| Require a pull request before merging (0 approvals, merge commits only) | Every change reaches `main` through a pull request; no direct pushes. **Squash and rebase are turned off**, so a release keeps `dev`'s history and the next Release pull request shows only that release's changes |
 | Require status checks: `release-or-hotfix`, `build-and-test`, `release-notes` | The Main branch guard, CI, and the release notes check must pass before merging (see [Checks on pull requests](#checks-on-pull-requests)) |
 
 **Bypass:** repository admins (the repo's owner) can bypass the ruleset, but only when merging a pull request: the pull request's merge box shows an option to bypass the rules and merge. Use it only when the check itself is wrong or stuck, for example an urgent fix into `main` before the first release, since `main` doesn't have the check's workflow yet and the check never reports. It can't be used to push to `main` directly.
