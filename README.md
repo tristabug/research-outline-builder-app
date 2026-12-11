@@ -517,6 +517,10 @@ Versions, in order:
 - **[v1.3: Drag-and-drop & Draft Saving](https://github.com/tristabug/research-outline-builder-app/milestone/2)**
   - Drag-and-drop reordering of sections, alongside the up/down arrows
   - Keep what you typed in a form if you're signed out partway through it, and bring it back after logging in
-- **[v2.0: Word export](https://github.com/tristabug/research-outline-builder-app/milestone/3)** of an outline as a starting draft (see [Planned Integrations](#planned-integrations-stretch-goals))
-- **[v3.0: Mendeley import](https://github.com/tristabug/research-outline-builder-app/milestone/5)** into the Resource Library (see [Planned Integrations](#planned-integrations-stretch-goals)). This comes after login so each user connects their own Mendeley account.
+- **[v2.0: Reliability & Staging](https://github.com/tristabug/research-outline-builder-app/milestone/6)**, after v1.3 wraps up v1 and before more features
+  - A tested way back (a restore drill), warnings before the free tiers run out, an alert when the app is down, and backups older than 7 days
+  - Code scanning (CodeQL)
+  - A free staging environment that every change and migration runs on before production, tested in a real browser by Playwright
+- **[v3.0: Word export](https://github.com/tristabug/research-outline-builder-app/milestone/3)** of an outline as a starting draft (see [Planned Integrations](#planned-integrations-stretch-goals))
+- **[v4.0: Mendeley import](https://github.com/tristabug/research-outline-builder-app/milestone/5)** into the Resource Library (see [Planned Integrations](#planned-integrations-stretch-goals)). This comes after login so each user connects their own Mendeley account.
 
