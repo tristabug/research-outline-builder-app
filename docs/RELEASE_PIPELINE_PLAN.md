@@ -1,6 +1,6 @@
 # Release Pipeline Plan
 
-**Status:** Phase 1 done; Phase 2 built (2026-12-10). The pipeline is first used for v1.3, once the v1.2 release brings it to `main`. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
+**Status:** Phase 1 done; Phase 2 built (2026-12-10). The pipeline is first used for v1.3. Phase 3 (staging and automated release testing) is planned. Once it's built, this file stays as the record of *why* the pipeline works this way. [DEPLOYMENT.md](DEPLOYMENT.md) covers *how* to release.
 
 This plan moves releases from [`scripts/release.sh`](../scripts/release.sh), which runs on one person's machine, into GitHub Actions. The steps stay in the same order, and approvals in GitHub take the place of the script's "press Enter to continue" prompts. The app is hosted on Azure today and will move to a self-hosted server later, so the parts that depend on the host are kept separate and can be swapped.
 
@@ -27,6 +27,7 @@ Related: [DEPLOYMENT.md](DEPLOYMENT.md) (how releases work today), [CONTRIBUTING
 3. **Every step that changes something live needs an approval,** and GitHub keeps a record of who approved it and when.
 4. **There's always a way back.** No migration runs before a backup has been taken, and every release notes how to undo it.
 5. **Moving to self-hosting changes only the deploy target,** not the pipeline.
+6. **Every change runs on staging before production** (Phase 3), migrations included, and is tested there automatically.
 
 ## Decisions
 
@@ -37,7 +38,8 @@ Related: [DEPLOYMENT.md](DEPLOYMENT.md) (how releases work today), [CONTRIBUTING
 | Signing in to Azure | **OIDC federated credentials,** so no Azure password or secret is stored in GitHub | This is the current recommended way, and there's no secret that could leak or expire. |
 | Deploy target | **Azure now, self-hosted later,** chosen by one setting | Self-hosting is a firm plan, but not for a while (see [Swappable deploy target](#swappable-deploy-target)). |
 | Cost | **Nothing extra on Azure.** Every Azure setting stays on its free default, and backups that would cost money on Azure are kept in GitHub instead. | Only free options are used. GitHub Actions minutes and artifact storage are free for public repos. |
-| Staging slot | **Not on Azure.** Self-hosting will provide the same thing for free. | Slots need a more expensive App Service tier. They share the production database, so they don't make migrations any safer, and with Always On off and little traffic, they add little. |
+| Staging slot | **Not on Azure.** | Slots need a more expensive App Service tier. They share the production database, so they don't make migrations any safer, and with Always On off and little traffic, they add little. |
+| Staging environment | **Yes, from Phase 3:** a separate free app and database, deployed from `dev` on every merge. No `staging` branch. | Every change, and every migration, runs somewhere other than production first, at no Azure cost. With one maintainer, `dev` doesn't need to keep moving while a release is tested (see [Phase 3](#phase-3-staging-and-automated-release-testing)). |
 | `release.sh` | **Kept as the fallback,** for when GitHub Actions is down | The logic both use moves into small scripts that the script and the workflow call (see [Phase 2](#phase-2-the-release-pipeline)), so the two can't drift apart. |
 
 ## How a release will run
@@ -106,7 +108,7 @@ Only three steps depend on where the app is hosted: **back up**, **migrate**, an
       migrate/action.yml
       deploy/action.yml
       cleanup/action.yml       # removes the firewall rule, even after a failure
-    target-selfhost/           # added in Phase 4
+    target-selfhost/           # added in Phase 5
       backup/action.yml
       migrate/action.yml
       deploy/action.yml
@@ -133,7 +135,7 @@ The runner is chosen the same way: `runs-on: ${{ vars.DEPLOY_TARGET == 'selfhost
 
 **What each target's steps take in and give back:**
 
-| Step | Takes | Gives back | Azure version | Self-hosted version (Phase 4) |
+| Step | Takes | Gives back | Azure version | Self-hosted version (Phase 5) |
 |---|---|---|---|---|
 | **backup** | version, whether there are migrations | `restore_point` (UTC time), `backup_id` | Records the time for Azure's automatic point-in-time restore. If there are migrations: exports a BACPAC with `sqlpackage`, encrypts it, and saves it as a run artifact. | `BACKUP DATABASE` to a dated `.bak`, then a copy off the server |
 | **migrate** | the migration list from git (the job has built the project and installed dotnet-ef) | the migrations applied | Adds a firewall rule for the runner's IP, reads the connection string from the web app, runs `scripts/lib/migrations.sh apply`; the cleanup step removes the rule (even if a step fails) | Runs `scripts/lib/migrations.sh apply` against the local database; no firewall step |
@@ -199,7 +201,7 @@ The repo is **public**, so workflow files and Actions **logs can be read by anyo
   - **Prevent self-review** stays **off** on both. One person maintains this repo, so you approve your own runs. The gates are deliberate pauses, not a review by someone else.
 - **Workflow permissions:** each workflow declares only what it needs (`permissions:`), as `guard-main.yml` already does. `id-token: write` is given only to the jobs that sign in to Azure.
 - **Third-party actions are pinned to a commit SHA,** and Dependabot keeps those pins up to date.
-- **Self-hosted runner (Phase 4):** a self-hosted runner on a public repo could run code from a fork's pull request, so it's used **only** by jobs in the `production` environment. CI always runs on GitHub's runners, and **Require approval for all outside collaborators** is turned on for fork pull requests.
+- **Self-hosted runner (Phase 5):** a self-hosted runner on a public repo could run code from a fork's pull request, so it's used **only** by jobs in the `production` environment. CI always runs on GitHub's runners, and **Require approval for all outside collaborators** is turned on for fork pull requests.
 
 ## Phases
 
@@ -237,18 +239,127 @@ Pipeline:
 
 **Built 2026-12-10:** the health checks (#106), Application Insights with the Privacy page's Diagnostics section and a free Failure Anomalies email alert (#108), `release.sh` (#107), and the pipeline itself (this file's pull request). The Azure and GitHub setup is done. Left: `BACKUP_PASSPHRASE`, releasing v1.2 with `release.sh` (which brings the workflow to `main`), then the first run at v1.3 and the restore drill.
 
-### Phase 3: Later, if it's needed
+### Phase 3: Staging and automated release testing
 
-- **Azure staging slot:** only if the app gets real users before the move to self-hosting. Phase 4 provides the same thing for free.
+**Status:** planned 2026-12-10, not started. Three questions are still open (see the end of this phase).
+
+Today, the first place a release runs on Azure is production, and the check at Gate 2 is done by hand. Phase 3 adds a **staging environment**, a second, free copy of the hosted app with its own database, where every change runs first, migrations included, and is tested automatically before it can be released.
+
+#### Environment, not branch
+
+Staging is an **environment** (a running app plus a database and its settings), not a **branch**. Branches hold code; environments run it. Code reaches staging by merging into `dev`, so there's no `staging` branch:
+
+| Branch | Runs on | Gets there by |
+|---|---|---|
+| `dev` | **Staging** | Every merge into `dev` deploys to staging automatically |
+| `main` | **Production** | The Release workflow, with both gates, as in Phase 2 |
+
+A `staging` branch between `dev` and `main` is the other common setup: merging `dev` into `staging` deploys it. It lets `dev` keep moving while a release is tested, since staging holds still until the next merge into it. With one person working on this repo, nothing merges into `dev` while a release is being tested, so a third branch would only add a merge per release and another history to keep in step. If more people join, add one then: the staging environment stays the same, only what triggers its deploy changes.
+
+#### The environments
+
+| | Local (your Mac) | CI (GitHub Actions) | **Staging (new)** | Production |
+|---|---|---|---|---|
+| **Purpose** | Build and try things | Check every pull request | Rehearse the release on a copy of production's setup | The real app |
+| **Used by** | You | Nobody: it runs on its own | You, Playwright, and Claude | Everyone who uses the app |
+| **Code** | Any branch | The pull request | The latest `dev` | The latest tag on `main` |
+| **How code gets there** | `dotnet run` | Every pull request | **Every merge into `dev`** | The Release workflow |
+| **Database** | SQL Server in Docker | A throwaway SQLite database per test | Its own Azure SQL database (free offer, auto-pause) | Azure SQL (free offer, auto-pause) |
+| **Data** | Sample data and what you add | Made by each test, then thrown away | **Sample data and test accounts, all made up** | Real accounts and outlines |
+| **Migrations** | Applied by hand | Not used: the tests build the schema | **Applied on every deploy: the first real run of each one** | Applied at release, after a backup |
+| **Backups** | Not needed | Not needed | **None:** it can be rebuilt from the migrations at any time | Restore points, and an encrypted full backup when there are migrations |
+| **App mode** | `Development` (detailed error pages) | Testing | **`Staging`** (behaves like production: only `Development` shows error details) | `Production` |
+| **Secrets** | `appsettings.Development.json`, never committed | None | The GitHub **`staging`** environment | The GitHub `production` environment |
+| **Monitoring** | The console | Test results | Logs only; Application Insights stays off | Application Insights and the failure alert |
+| **Automated tests** | The test suite | Build, 284 tests, vulnerable packages | **Playwright, then Claude's pass, signed in** | The signed-out smoke test only |
+| **Who can reach it** | Your Mac | Nobody | Anyone with the address (open question 1) | Everyone |
+| **Azure cost** | — | — | **$0:** the existing free App Service plan, and a free-offer database | $0 |
+
+What makes staging worth having is that it matches production: the same App Service and Azure SQL, the same app mode, and migrations applied the same way, so what passes there has already run the way it will in production. The one deliberate difference is the data: **staging never gets a copy of production's data,** because that holds real people's accounts.
+
+#### How it runs
+
+```
+ Pull request merged into dev
+                     │
+ ┌─ staging.yml ─────▼─────────────────────────────────────────────┐
+ │  Build + tests (as CI)                                           │
+ │  Migrate the staging database (no backup: it can be rebuilt)     │
+ │  Deploy to staging, then the smoke test                          │
+ │  Playwright: the core checks, signed in as test accounts         │
+ │  Claude: tests what changed since the last release (optional)    │
+ │  Job summary: the results, the report, and the screenshots       │
+ └──────────────────────────────┬───────────────────────────────────┘
+                                │
+ Release vX.Y pull request dev → main, opened once staging has passed
+                                │
+ ┌─ release.yml (Phase 2) ──────▼───────────────────────────────────┐
+ │  1. Prepare: also checks that this exact code passed on staging  │
+ │  Gate 1 → back up, migrate, deploy, smoke test → Gate 2 → tag    │
+ └──────────────────────────────────────────────────────────────────┘
+```
+
+- **Same code, checked:** the Release pull request's merge commit on `main` is a new commit, but its files are the same as `dev`'s. Prepare compares the git tree (`HEAD^{tree}`) with the last tree that passed on staging, and stops if they differ.
+- **Gate 2 gets easier:** you read the staging report and production's smoke test instead of clicking through the app. You still approve it yourself.
+- **One staging run at a time** (`concurrency: staging`), and the next merge waits for it.
+
+#### Release testing
+
+- **Playwright** (scripted, the same result every run, free on GitHub's runners): sign in; open My Outlines and the Resource Library; open Resource Details and see a **Created** entry; edit a field and see an **Edited** entry; check the Privacy page. These are the checks Gate 2 used to do by hand, and each release adds its own.
+- **Claude's pass** (optional, advisory): `claude -p` with a browser tool and a prompt built from what changed since the last release. It tests the new features on staging and writes a report with screenshots ending in pass, fail, or "needs a look". It finds what nobody wrote a test for, but it's slower and its results can vary, so it **never blocks a release on its own**: the report goes into the job summary for you to read.
+- **Test data:** on staging, the tests use their own accounts and can create and edit freely. Production never has a test account; it only gets the signed-out smoke test.
+
+#### Security
+
+- **A separate identity for staging:** a second Entra app registration, trusted only for `environment:staging`, with *Website Contributor* on the staging app alone. Code on `dev` hasn't been released, so it must never run with an identity that can change production.
+- **Its own database login:** the staging app's connection string uses a SQL login that can reach only the staging database.
+- **The `staging` environment** deploys only from `dev` and has no required reviewer: staging is meant to update on every merge.
+- **Not listed by search engines:** in the `Staging` app mode, every response carries `X-Robots-Tag: noindex`.
+
+#### Checklist
+
+Azure (all free; check before creating anything):
+
+- [ ] Confirm that a second app on the existing Free (F1) plan doesn't take from production's daily CPU allowance, or find another free option
+- [ ] Confirm how many free-offer databases the subscription allows, and create the staging database on the same server, with auto-pause and "stop when the free limit is reached"
+- [ ] The staging web app, with `ASPNETCORE_ENVIRONMENT=Staging` and its own `HealthChecks__ReadyKey`
+- [ ] The staging app registration, its federated credential and role, and the staging SQL login
+
+GitHub:
+
+- [ ] The `staging` environment (deploys from `dev` only) and its secrets
+- [ ] `staging.yml`: build, migrate, deploy, smoke test, Playwright, and optionally Claude, all using the same `target-azure` actions as the release
+- [ ] A `reset` input that rebuilds the staging database from nothing (`database update 0`, then all migrations), which also rehearses every migration's rollback
+- [ ] `release.yml` Prepare: stop unless this tree passed on staging
+
+App and tests:
+
+- [ ] `X-Robots-Tag: noindex` in the `Staging` app mode
+- [ ] A Playwright project under `tests/`, with the core checks above
+- [ ] Claude's pass: the prompt, the browser tool, and where the report goes
+
+Docs: DEPLOYMENT.md, CONTRIBUTING.md (merging into `dev` now deploys), and both release checklists.
+
+**Done when:** a merge into `dev` deploys to staging and passes Playwright, and a release is blocked when its code hasn't passed on staging.
+
+#### Open questions
+
+1. **Who can reach staging.** The data is made up, so the low-effort option is the address plus `noindex`. The stricter option turns sign-up off on staging and creates the test accounts with a script, so nobody else can sign up.
+2. **Where Claude's pass runs.** In the pipeline it needs an **Anthropic API key, billed per use** (not an Azure cost, but a cost). From your Mac it uses your existing Claude plan, and the pipeline runs only Playwright.
+3. **The test accounts.** How they're created and reset on staging, and where their passwords live (a `staging` environment secret, and your Keychain for runs from your Mac).
+
+### Phase 4: Later, if it's needed
+
 - **Auto-generated release notes** from Conventional Commits (release-please), if writing notes from the milestone becomes a chore.
 
-### Phase 4: Self-hosting (when the move happens)
+### Phase 5: Self-hosting (when the move happens)
 
 - [ ] The server: Linux, .NET 10 runtime, the app as a systemd service, Caddy for HTTPS, and Cloudflare Tunnel so no ports are opened to the internet
 - [ ] The database: SQL Server Express (free, capped at 10 GB) or PostgreSQL (needs a provider change and new migrations). This needs its own plan.
 - [ ] Backups: scheduled full and log backups, a copy kept off the server, and a restore drill
 - [ ] A self-hosted runner, used only by the `production` environment's jobs
 - [ ] `.github/actions/target-selfhost/{backup,migrate,deploy}`, with the same inputs and outputs as the Azure versions
+- [ ] Staging moves too: a second app and database on the server, or a container, fed from `dev` the same way
 - [ ] Switch `DEPLOY_TARGET` to `selfhost`, release, and check. Keep the Azure resources until one release cycle has passed on the server, then delete them.
 
 ## Rolling it out
@@ -285,3 +396,4 @@ Release notes follow a fixed standard, so Claude writes and publishes them, and 
 | 2026-12-10 | Application Insights is added, with the Privacy page rewritten to say what it records and that it's kept 30 days. The workspace is capped at 0.1 GB a day, and the free Failure Anomalies alert emails a personal address. |
 | 2026-12-10 | Steps 2–5 are one job, so Gate 1 is one approval. A dry run works from any branch; a release only from `main`; a redeploy only from its tag. |
 | 2026-12-10 | This plan stays as the record of decisions once it's built. DEPLOYMENT.md holds the how-to. |
+| 2026-12-10 | Phase 3 planned: a free staging environment deployed from `dev` (an environment, not a branch), with Playwright and an optional Claude pass testing it, and a release blocked unless its code passed there. The old "Later" list becomes Phase 4 and self-hosting Phase 5. Open: who can reach staging, where Claude's pass runs, and the test accounts. |
