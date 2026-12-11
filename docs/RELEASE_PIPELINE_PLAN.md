@@ -229,13 +229,13 @@ Pipeline:
 - [x] GitHub: the `production` and `release-signoff` environments, the secrets, and `DEPLOY_TARGET=azure`
 - [x] `.github/actions/target-azure/{backup,migrate,deploy}`
 - [x] `release.yml`, with a `dry_run` input that runs everything up to Gate 1 and stops before anything outside GitHub changes, and a `redeploy` input that deploys an existing tag with no migrations, tag, or Release
-- [ ] Generate `BACKUP_PASSPHRASE` and save it in the environment and in your password manager
+- [x] Generate `BACKUP_PASSPHRASE` and save it in the environment and in your password manager
 - [x] Step 6 publishes `docs/release-notes/vX.Y.Z.md` as the Release, or a draft if the file is missing
 - [x] Docs: update [Releasing a version](../CONTRIBUTING.md#releasing-a-version) so the Release pull request includes the notes file; rewrite DEPLOYMENT.md so the pipeline is the usual way to release and `release.sh` is the fallback, and finish the two release checklists
 
 **Done when:** a real release runs from the Actions tab from start to finish, with both gates, and the restore drill has passed.
 
-**Built 2026-12-10:** the health checks (#106), Application Insights with the Privacy page's Diagnostics section and a free Failure Anomalies email alert (#108), `release.sh` (#107), and the pipeline itself (this file's pull request). The Azure and GitHub setup is done. Left: `BACKUP_PASSPHRASE`, releasing v1.2 with `release.sh` (which brings the workflow to `main`), then the first run at v1.3 and the restore drill.
+**Built 2026-12-10:** the health checks (#106), Application Insights with the Privacy page's Diagnostics section and a free Failure Anomalies email alert (#108), `release.sh` (#107), and the pipeline itself (this file's pull request). The Azure and GitHub setup is done, `BACKUP_PASSPHRASE` included. v1.2.0 was released with `release.sh` on 2026-12-10, which brought the workflow to `main`. Left: the first run at v1.3 and the restore drill.
 
 ### Phase 3: Later, if it's needed
 

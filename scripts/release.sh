@@ -67,11 +67,14 @@ ok()   { printf '%s✓%s %s\n' "$G" "$N" "$1"; }
 note() { printf '%s!%s %s\n' "$Y" "$N" "$1"; }
 die()  { printf '%s✗ %s%s\n' "$R" "$1" "$N" >&2; exit 1; }
 
-# Ask a yes/no question. Enter means no.
+# Ask a yes/no question. Enter means no. The number pad's Enter key can add an
+# escape code (^[OM) to the answer, and spaces can sneak in: ignore both.
 confirm() {
   local answer
   printf '%s?%s %s [y/N] ' "$Y" "$N" "$1"
   read -r answer </dev/tty || answer=""
+  answer="${answer%%$'\e'*}"
+  answer="$(printf '%s' "$answer" | tr -d '[:space:]')"
   case "$answer" in y|Y|yes|Yes) return 0 ;; *) return 1 ;; esac
 }
 
@@ -157,6 +160,14 @@ ok "Release name: $RELEASE_NAME"
 # A temporary folder for the publish output, the zip and logs; removed at the end.
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rob-release.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
+
+# The notes' first line ("# v1.2.0: Name") is the Release's name, so GitHub
+# would show it twice. Publish from the line after it, as the pipeline does.
+if [ -n "$NOTES_FILE" ] && head -n 1 "$NOTES_FILE" | grep -q '^# '; then
+  tail -n +2 "$NOTES_FILE" | sed '/./,$!d' >"$WORK_DIR/notes.md"
+  [ -s "$WORK_DIR/notes.md" ] || die "The notes file $NOTES_FILE has only its title line."
+  NOTES_FILE="$WORK_DIR/notes.md"
+fi
 
 # ---------- 2. build and test ----------
 
