@@ -18,6 +18,20 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    # The app stays on .NET 10 (LTS, supported to November 2028). The packages
+    # that ship with .NET move to a new major version together, as one planned
+    # upgrade, so Dependabot only offers their .NET 10 patch and minor updates.
+    # Remove this when moving to the next .NET version. Packages with their own
+    # version numbers, like Microsoft.NET.Test.Sdk, still get major updates.
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

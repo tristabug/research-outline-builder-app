@@ -221,7 +221,7 @@ Set in the repo's **Settings → Rules → Rulesets**:
 
 ### Dependabot
 
-[`.github/dependabot.yml`](.github/dependabot.yml) opens pull requests **into `dev`** every Monday to update NuGet packages and the actions the workflows use. Minor and patch updates come together in one pull request for each kind; a major update comes on its own, since it can need code changes. CI checks each one like any other pull request. Merge them as they come, and look more closely at major updates. **Dev branch issues** and **Set current sprint** skip Dependabot's pull requests, since those close no issues and don't get the `PROJECT_TOKEN` secret.
+[`.github/dependabot.yml`](.github/dependabot.yml) opens pull requests **into `dev`** every Monday to update NuGet packages and the actions the workflows use. Minor and patch updates come together in one pull request for each kind; a major update comes on its own, since it can need code changes. CI checks each one like any other pull request. Merge them as they come, and look more closely at major updates. The app stays on .NET 10 (LTS), so Dependabot doesn't offer major updates to the packages that ship with .NET (`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore*`, `Microsoft.Extensions.*`, `System.*`): those move to a new .NET version together, as one planned upgrade. Remove the `ignore` rule in `dependabot.yml` when you start it. **Dev branch issues** and **Set current sprint** skip Dependabot's pull requests, since those close no issues and don't get the `PROJECT_TOKEN` secret.
 
 Actions in every workflow are pinned to a full commit SHA, with the version in a comment (`actions/checkout@<sha> # v7.0.1`), so a moved tag can't change what runs. Dependabot keeps the pins up to date.
 
