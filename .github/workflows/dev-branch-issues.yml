@@ -31,7 +31,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
       - name: Link the pull request to its issues
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           # linking only needs the workflow's own token
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -39,7 +39,7 @@ jobs:
             const { linkToIssues } = require('./.github/scripts/dev-branch-issues.js');
             await linkToIssues({ github, context, core });
       - name: Move linked issues to In Review
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PROJECT_OWNER: tristabug
           PROJECT_NUMBER: "6"
@@ -59,7 +59,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
       - name: Close linked issues
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           # closing issues only needs the workflow's own token
           github-token: ${{ secrets.GITHUB_TOKEN }}
